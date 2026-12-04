@@ -94,8 +94,6 @@ function applyFormErrors(form, errors = {}) {
  * @param {() => void} onUpdated
  */
 function openAdjustStockModal(product, onUpdated) {
-  const defaultType = product.stock === 0 ? 'increase' : 'increase';
-
   const bodyHtml = `
     <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-subtle); border: 1px solid var(--color-border); margin-bottom: var(--space-4);">
       <div style="min-width: 0;">
@@ -113,7 +111,7 @@ function openAdjustStockModal(product, onUpdated) {
         <div class="form-group">
           <label class="form-label" for="adj-type">Adjustment Type <span class="required-mark">*</span></label>
           <select id="adj-type" name="type" class="form-select">
-            <option value="increase" ${defaultType === 'increase' ? 'selected' : ''}>Increase Stock (+)</option>
+            <option value="increase" selected>Increase Stock (+)</option>
             <option value="decrease" ${product.stock === 0 ? 'disabled' : ''}>Decrease Stock (−)${product.stock === 0 ? ' (0 available)' : ''}</option>
           </select>
           <span class="form-error" data-error-for="type"></span>

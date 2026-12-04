@@ -4,6 +4,13 @@ A responsive Single-Page Application (SPA) for managing e-commerce products, war
 
 ---
 
+## Live Demo & Repository
+
+- **Live Deployment:** https://stockflow-ten-gold.vercel.app/
+- **GitHub Repository:** [imranonweb/StockFlow](https://github.com/imranonweb/StockFlow)
+
+---
+
 ## Implemented Modules & Features
 
 - **Dashboard:** Dynamic KPIs (total products, total orders, total revenue excluding cancelled orders, stock alerts), recent orders, low-stock/out-of-stock products with quick restock, and top-selling products.
@@ -51,7 +58,7 @@ StockFlow uses native ES Modules (`<script type="module">`), so serve it over HT
 
 1. **Clone the repository:**
    ```bash
-   git clone <your-repo-url>
+   git clone https://github.com/imranonweb/StockFlow.git
    cd StockFlow
    ```
 2. **Start a local static server (pick any one):**

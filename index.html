@@ -156,14 +156,25 @@
       </header>
 
       <main id="app-view" class="app-view" tabindex="-1">
-        <div class="card">
-          <div class="card-body">
-            <div class="empty-state">
-              <h2 class="empty-state-title">StockFlow Shell Ready</h2>
-              <p class="empty-state-desc">Core application modules are being assembled milestone by milestone.</p>
+        <div class="view-stack" aria-busy="true" aria-label="Loading workspace">
+          <div class="kpi-grid">
+            <div class="card"><div class="card-body"><span class="skeleton" style="height: 76px;"></span></div></div>
+            <div class="card"><div class="card-body"><span class="skeleton" style="height: 76px;"></span></div></div>
+            <div class="card"><div class="card-body"><span class="skeleton" style="height: 76px;"></span></div></div>
+            <div class="card"><div class="card-body"><span class="skeleton" style="height: 76px;"></span></div></div>
+          </div>
+          <div class="card"><div class="card-body"><span class="skeleton" style="height: 220px;"></span></div></div>
+        </div>
+        <noscript>
+          <div class="card">
+            <div class="card-body">
+              <div class="empty-state">
+                <h2 class="empty-state-title">JavaScript Required</h2>
+                <p class="empty-state-desc">Please enable JavaScript and serve StockFlow over HTTP to run the application.</p>
+              </div>
             </div>
           </div>
-        </div>
+        </noscript>
       </main>
     </div>
   </div>
