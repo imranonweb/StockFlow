@@ -1,0 +1,17 @@
+# Personal learning & interview notes (excluded from Git submission)
+learning.md
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE directories
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & temporary files
+*.log
+tmp/
