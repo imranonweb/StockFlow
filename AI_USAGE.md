@@ -12,7 +12,11 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
    > *"Build a centralized LocalStorage adapter with versioned keys, corruption recovery, explicit write-error propagation, and an injectable backend for unit tests. Add a fictional e-commerce seed dataset, currency/date/SKU formatters, XSS HTML escaping, pure validators, and `node --test` unit tests."*
 3. **Pure Business Logic Services & Invariant Enforcement (Milestone 3)**
    > *"Implement the pure domain service layer (`activityService`, `productService`, `inventoryService`, `orderService`, `dashboardService`, `themeService`) with zero DOM coupling. Enforce atomic multi-item stock deduction, duplicate line-item merging, immutable historical order pricing, a strict order status state machine (`Completed` cannot return to `Pending`), idempotent single-restoration cancellation, non-negative stock, and write exhaustive unit tests."*
-4. *(Additional prompts will be logged as Milestones 4–10 are implemented.)*
+4. **Shared UI Shell, Accessible Modals/Toasts, SPA Router & Dark Mode (Milestone 4)**
+   > *"Build an inline SVG icon helper, accessible toast notification system, Promise-based confirmation & modal manager (with Escape/backdrop dismissal and focus restoration), and a hash-based SPA router in `js/app.js` with deep-link query params, live sidebar low-stock badge updates, mobile drawer controls, demo-data reset confirmation, and live Dark Mode toggling."*
+5. **Dashboard & Dynamic Analytics View (Milestone 5)**
+   > *"Build `css/views.css` and `js/ui/dashboardView.js` displaying dynamic KPI cards (Total Products, Total Orders, Total Revenue excluding cancelled orders, Stock Alerts), Recent Orders table, Low-Stock & Out-of-Stock alert list with quick restock drill-down, and Top-Selling Products leaderboard with proportional bars and empty states."*
+6. *(Additional prompts will be logged as Milestones 6–10 are implemented.)*
 
 ---
 
@@ -30,11 +34,19 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - `js/services/orderService.js` runs a 3-phase transaction pattern in `createOrder()`: (1) merge duplicate `productId` rows and validate stock for **all** items before mutating anything, (2) build immutable price/SKU/name snapshots and compute rounded totals, and (3) commit products, stock adjustments, orders, and activity logs.
 - `cancelOrder()` enforces a dual idempotency guard (`order.status === 'Cancelled' || order.stockRestored === true`) and gracefully skips items whose catalog products were later deleted instead of throwing.
 
+### Milestone 4 — Promise-Based Destructive Confirmation & Hash SPA Router
+- `js/ui/modal.js` exposes `confirmAction()` returning a `Promise<boolean>` so destructive flows (`Delete Product`, `Cancel Order`, `Reset Demo Data`) can use clean `const ok = await confirmAction(...)` control flow with full keyboard accessibility (`Escape` close, backdrop click, focus restoration).
+- `js/app.js` parses hash routes with query parameters (e.g., `#inventory?status=low_stock`, `#orders?orderId=...`) so cross-view drill-downs from the Dashboard work seamlessly without server-side URL rewrites.
+
+### Milestone 5 — Dashboard View & Zero-Leak Event Delegation
+- `js/ui/dashboardView.js` consumes `getDashboardMetrics()` directly with zero duplicated calculation logic, rendering interactive KPI cards, recent orders, low/out-of-stock alerts, and top-selling products with proportional progress bars.
+- `css/views.css` introduces responsive 4→2→1 KPI grids and 2→1 dashboard grids using only CSS custom properties so Light and Dark themes stay consistent.
+
 ---
 
 ## 3. Modifications Made to AI-Generated Code
 
-- *(Will be updated as code is reviewed, customized, and refined across milestones.)*
+- **Prevented SPA Event Listener Accumulation (`js/ui/dashboardView.js`)**: Changed the delegated `click` handler from binding onto the persistent `#app-view` container to binding onto the freshly rendered `.view-stack` child root so switching routes never stacks duplicate listeners.
 
 ---
 
@@ -43,10 +55,14 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - **Milestone 1**: Verified HTML semantic structure, CSS token cascade in light/dark themes, and local static rendering checks before committing.
 - **Milestone 2**: Executed `node --test tests/storageAndUtils.test.js` — **15/15 unit tests passed** across 4 suites (Storage Layer, Seed Data, Formatters & DOM Utils, Validators), including JSON corruption recovery, simulated `QuotaExceededError` handling, XSS escaping, IEEE-754 currency rounding, duplicate SKU rejection, and negative-stock rejection.
 - **Milestone 3**: Executed `node --test tests/storageAndUtils.test.js tests/services.test.js` — **26/26 unit tests passed** across 8 suites (185ms), explicitly proving: automatic stock deduction, atomic rollback on insufficient stock (including duplicate product rows), idempotent single-restoration cancellation, `Completed → Pending` lock, immutable historical order pricing after product price edits, non-negative stock guard, deleted-product cancellation safety, and dynamic dashboard analytics.
-- *(Browser UI/E2E verification will be recorded in Milestones 4–10.)*
+- **Milestone 4**: Verified syntax of `js/ui/icons.js`, `js/ui/toast.js`, `js/ui/modal.js`, and `js/app.js` with `node --check`, and re-ran the full unit test suite (**26/26 passed**).
+- **Milestone 5**: Verified `js/ui/dashboardView.js` and `js/app.js` with `node --check`, reviewed DOM event scoping to ensure zero listener leaks across route switches, and re-ran the unit test suite (**26/26 passed**).
+- *(Browser UI/E2E verification will be recorded in Milestones 6–10.)*
 
 ---
 
 ## 5. Incorrect AI Suggestion & How It Was Handled
 
-- *(Will be honestly documented whenever an AI mistake, edge-case bug, or flawed assumption is caught during development and testing.)*
+1. **Event Delegation Leak on Persistent SPA Outlet (Milestone 5)**
+   - **What went wrong:** The initial generated code in `js/ui/dashboardView.js` attached `container.addEventListener('click', ...)` directly to `#app-view`, which persists across route transitions. Repeatedly navigating away from and back to `#dashboard` would stack duplicate click handlers and fire stale handlers on other views.
+   - **How it was handled:** Refactored the handler to attach to `container.querySelector('.view-stack')`—a fresh DOM node replaced on every route render so previous listeners are automatically garbage-collected—and adopted this pattern as a rule for all remaining views (`products`, `inventory`, `orders`, `activity`).
