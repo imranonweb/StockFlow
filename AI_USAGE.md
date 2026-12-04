@@ -18,7 +18,9 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
    > *"Build `css/views.css` and `js/ui/dashboardView.js` displaying dynamic KPI cards (Total Products, Total Orders, Total Revenue excluding cancelled orders, Stock Alerts), Recent Orders table, Low-Stock & Out-of-Stock alert list with quick restock drill-down, and Top-Selling Products leaderboard with proportional bars and empty states."*
 6. **Product Management CRUD, Search, Filter & Sort View (Milestone 6)**
    > *"Build `js/ui/productsView.js` supporting Add/Edit/Delete product workflows, live debounced search without losing input focus, dynamic category filter + `<datalist>` custom category entry, price/stock/name sorting, inline field-level error rendering synced with `validators.js`, confirmation modal before delete, and quick links to Inventory stock adjustment."*
-7. *(Additional prompts will be logged as Milestones 7–10 are implemented.)*
+7. **Inventory Management, Thresholds & Adjustment History View (Milestone 7)**
+   > *"Build `js/ui/inventoryView.js` with a 4-card stock health summary, filter pill tabs (`All`, `Out of Stock`, `Low Stock`, `In Stock`), debounced search & sort, Increase/Decrease Stock modal with live resulting-stock preview and negative-stock rejection, configurable low-stock threshold modal with live status preview, deep-link support (`?status=...` and `?adjust=<productId>`), and a filterable Stock Adjustment History ledger."*
+8. *(Additional prompts will be logged as Milestones 8–10 are implemented.)*
 
 ---
 
@@ -48,6 +50,10 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - `js/ui/productsView.js` re-renders only `#products-table-region` on debounced search input so the `<input type="search">` preserves cursor position and focus on every keystroke.
 - `applyFormErrors(form, result.errors)` maps validator error keys directly to `[name="<field>"]` and `[data-error-for="<field>"]` so service-layer validation errors appear inline with zero duplicated validation logic in the UI.
 
+### Milestone 7 — Live Resulting-Stock Preview & Unified Movement Ledger
+- `openAdjustStockModal()` in `js/ui/inventoryView.js` previews `currentStock → nextStock` as the admin types, warns immediately if a decrease would fall below 0, and delegates final enforcement to `inventoryService.adjustStock()`.
+- The Stock Adjustment History table unifies all four movement types (`increase`, `decrease`, `order_deduction`, `order_restoration`) with clickable Order ID links back to `#orders?orderId=...`.
+
 ---
 
 ## 3. Modifications Made to AI-Generated Code
@@ -64,7 +70,8 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - **Milestone 4**: Verified syntax of `js/ui/icons.js`, `js/ui/toast.js`, `js/ui/modal.js`, and `js/app.js` with `node --check`, and re-ran the full unit test suite (**26/26 passed**).
 - **Milestone 5**: Verified `js/ui/dashboardView.js` and `js/app.js` with `node --check`, reviewed DOM event scoping to ensure zero listener leaks across route switches, and re-ran the unit test suite (**26/26 passed**).
 - **Milestone 6**: Verified `js/ui/productsView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
-- *(Browser UI/E2E verification will be recorded in Milestones 7–10.)*
+- **Milestone 7**: Verified `js/ui/inventoryView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
+- *(Browser UI/E2E verification will be recorded in Milestones 8–10.)*
 
 ---
 

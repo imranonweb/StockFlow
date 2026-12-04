@@ -11,6 +11,7 @@ import { toastSuccess, toastError, toastInfo } from './ui/toast.js';
 import { icon } from './ui/icons.js';
 import { renderDashboardView } from './ui/dashboardView.js';
 import { renderProductsView } from './ui/productsView.js';
+import { renderInventoryView } from './ui/inventoryView.js';
 
 /**
  * Placeholder factory for views scheduled in upcoming milestones (M5–M9).
@@ -47,7 +48,7 @@ const ROUTES = {
   inventory: {
     title: 'Inventory',
     subtitle: 'Monitor stock levels, thresholds, and adjustment history',
-    render: createPendingView('Inventory', 'Milestone 7'),
+    render: renderInventoryView,
   },
   orders: {
     title: 'Orders',
