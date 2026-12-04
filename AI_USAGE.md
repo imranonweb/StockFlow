@@ -1,44 +1,112 @@
 # AI Usage Documentation — StockFlow
 
-This document maintains an honest, complete record of how AI coding assistance was used while developing **StockFlow – Smart Inventory & Order Management System**, including prompts, code examples, manual/review modifications, testing methodology, and AI flaws caught and corrected.
+This document records how AI coding assistance was used to design, implement, review, and test **StockFlow – Smart Inventory & Order Management System** in accordance with the assessment guidelines.
 
 ---
 
 ## 1. Meaningful Prompts Used
 
-1. **Architecture & Master Planning**
-   > *"Plan StockFlow step by step like a senior developer using strictly HTML5, CSS3, Vanilla JS (ES6+), and LocalStorage. Separate pure business logic from DOM rendering, centralize LocalStorage, enforce all order/inventory invariants, include Dark Mode as a bonus feature, and organize into clean committable milestones."*
+### Master Planning Prompt (Project Architecture & Plan)
+Used upfront to design the complete modular SPA architecture, data models, critical business rules, and milestone breakdown before writing code:
 
-2. **Centralized Storage, Seed Data & Validation Layer**
-   > *"Build a centralized LocalStorage adapter with versioned keys, corruption recovery, explicit write-error propagation, and an injectable backend for unit tests. Add a fictional e-commerce seed dataset, currency/date/SKU formatters, XSS HTML escaping, pure validators, and `node --test` unit tests."*
+```markdown
+# StockFlow — Project Development Instructions
 
-3. **Pure Business Logic Services & Invariant Enforcement**
-   > *"Implement the pure domain service layer (`activityService`, `productService`, `inventoryService`, `orderService`, `dashboardService`, `themeService`) with zero DOM coupling. Enforce atomic multi-item stock deduction, duplicate line-item merging, immutable historical order pricing, a strict order status state machine (`Completed` cannot return to `Pending`), idempotent single-restoration cancellation, non-negative stock, and write exhaustive unit tests."*
+You are working on StockFlow, a Smart Inventory & Order Management System for a Full-stack Developer Internship technical assessment.
 
-4. **Shared UI Shell, Accessible Modals/Toasts, SPA Router & Dark Mode**
-   > *"Build an inline SVG icon helper, accessible toast notification system, Promise-based confirmation & modal manager (with Escape/backdrop dismissal and focus restoration), and a hash-based SPA router in `js/app.js` with deep-link query params, live sidebar low-stock badge updates, mobile drawer controls, demo-data reset confirmation, and live Dark Mode toggling."*
+## Mandatory technology restrictions
+- HTML5
+- CSS3
+- Vanilla JavaScript (ES6+)
+- LocalStorage
+- Git and GitHub
 
-5. **Dashboard & Dynamic Analytics View**
-   > *"Build `css/views.css` and `js/ui/dashboardView.js` displaying dynamic KPI cards (Total Products, Total Orders, Total Revenue excluding cancelled orders, Stock Alerts), Recent Orders table, Low-Stock & Out-of-Stock alert list with quick restock drill-down, and Top-Selling Products leaderboard with proportional bars and empty states."*
+Do NOT use React, Next.js, Vue, TypeScript, backend servers, databases or frontend frameworks.
 
-6. **Product Management CRUD, Search, Filter & Sort View**
-   > *"Build `js/ui/productsView.js` supporting Add/Edit/Delete product workflows, live debounced search without losing input focus, dynamic category filter + `<datalist>` custom category entry, price/stock/name sorting, inline field-level error rendering synced with `validators.js`, confirmation modal before delete, and quick links to Inventory stock adjustment."*
+## Architecture
+- Build a single-page application.
+- Use modular JavaScript files.
+- Separate business logic from DOM manipulation.
+- Centralize LocalStorage operations.
+- Use a consistent data model across all modules.
+- Implement reusable utilities and validation.
+- Use semantic HTML and responsive CSS.
 
-7. **Inventory Management, Thresholds & Adjustment History View**
-   > *"Build `js/ui/inventoryView.js` with a 4-card stock health summary, filter pill tabs (`All`, `Out of Stock`, `Low Stock`, `In Stock`), debounced search & sort, Increase/Decrease Stock modal with live resulting-stock preview and negative-stock rejection, configurable low-stock threshold modal with live status preview, deep-link support (`?status=...` and `?adjust=<productId>`), and a filterable Stock Adjustment History ledger."*
+## Functional requirements
+1. Dashboard: dynamic statistics, revenue, recent orders, top-selling products and low-stock products.
+2. Products: CRUD, search, category filtering, sorting and validation.
+3. Inventory: stock adjustments, configurable thresholds, low-stock detection and adjustment history.
+4. Orders: creation, details, searching, filtering, status updates and cancellation.
+5. Activity log: timestamped descriptions of important actions.
 
-8. **Order Management, Multi-Item Creation & Lifecycle UI**
-   > *"Build `js/ui/ordersView.js` with status KPI cards, status filter tabs, debounced search & sort, Create Order modal with dynamic multi-item line builder (live subtotals, grand total, and combined-row stock check), Order Details modal showing immutable snapshotted prices, state-machine status actions (`Completed` locked from returning to `Pending`), confirmed idempotent cancellation, and deep-link support (`?action=new` and `?orderId=...`)."*
+## Critical business rules
+- Orders automatically deduct stock.
+- Insufficient stock must prevent order creation.
+- Cancellation restores stock exactly once.
+- Completed orders cannot return to Pending.
+- Stock must never become negative.
+- Existing order prices must not change when product prices are updated.
 
-9. **Activity Log View & End-to-End Integration Verification**
-   > *"Build `js/ui/activityView.js` displaying the chronological audit feed with category filter tabs, live counts, debounced search, and clickable Order ID links; then audit deep-link URL state cleanup and write end-to-end multi-module integration tests (`tests/e2eWorkflow.test.js`) plus `README.md`."*
+## Design direction
+Create a professional, clean SaaS dashboard:
+- Light theme
+- White and subtle neutral surfaces
+- Clear typography
+- Professional sidebar navigation
+- Consistent spacing and components
+- Responsive desktop, tablet and mobile layouts
+- Accessible forms and controls
+
+## Development rules
+- Inspect existing files before modifying them.
+- Never overwrite working modules unnecessarily.
+- Do not use placeholder functionality for required features.
+- Do not silently ignore errors.
+- Test business logic and edge cases.
+- Maintain consistent module interfaces.
+- Keep code readable and explainable.
+- Make meaningful Git commits after completed milestones.
+
+## AI_USAGE.md
+Maintain an honest record of AI prompts, generated code, modifications, testing and incorrect suggestions.
+
+## Working procedure
+Before each task:
+1. Explain the implementation plan.
+2. Identify files to create or modify.
+3. Identify dependencies and interfaces.
+4. Implement only the assigned task.
+5. Run relevant tests.
+6. Report changed files, test results and outstanding issues.
+
+Do not claim completion without verification.
+
+The assessment PDF is the ultimate source of truth. Prioritize functional correctness over visual perfection.
+```
+
+### Step-by-Step Implementation Prompts
+
+1. **Centralized Storage, Seed Data & Validators**
+   > *"Build a centralized LocalStorage adapter (`js/data/storage.js`) with versioned keys, corrupted-JSON recovery, explicit write-error propagation, and an injectable backend for unit tests. Add a fictional sample dataset (`js/data/seed.js`), currency/date/SKU formatters, XSS HTML escaping, pure input validators, and `node --test` unit tests."*
+
+2. **Pure Business Logic Services & Invariant Enforcement**
+   > *"Implement DOM-free domain services (`activityService`, `productService`, `inventoryService`, `orderService`, `dashboardService`, `themeService`). Enforce atomic multi-item stock validation, duplicate line-item merging, immutable order price snapshots, an order status state machine (`Completed` cannot return to `Pending`), idempotent single-restoration cancellation, non-negative stock, and write unit tests for every rule."*
+
+3. **Shared UI Shell, Modals/Toasts, SPA Router & Dark Mode**
+   > *"Build inline SVG icons, accessible toast notifications, Promise-based confirmation & modal dialogs (`Escape`/backdrop close and focus restoration), and a hash-based SPA router (`js/app.js`) with deep-link query params, live sidebar low-stock badge, mobile drawer, demo reset, and Dark Mode toggling."*
+
+4. **Dashboard, Products, Inventory, Orders & Activity Views**
+   > *"Implement the five SPA views (`dashboardView`, `productsView`, `inventoryView`, `ordersView`, `activityView`) using partial DOM updates so search inputs keep focus, inline form error binding from `validators.js`, live stock/total previews, and confirmation dialogs before destructive actions."*
+
+5. **End-to-End Verification & Documentation**
+   > *"Audit deep-link URL state cleanup, write end-to-end workflow and shell integrity tests (`tests/e2eWorkflow.test.js`), and finalize `README.md` and `AI_USAGE.md`."*
 
 ---
 
 ## 2. Examples of AI-Generated Code Used
 
-### Example A — FOUC-Free Pre-Render Theme Initialization (`index.html`)
-Applied in `<head>` so reloading in Dark Mode sets `data-theme="dark"` before CSS paints:
+### Example 1 — FOUC-Free Pre-Render Theme Initialization (`index.html`)
+Applied synchronously in `<head>` so reloading in Dark Mode sets `data-theme="dark"` before CSS renders:
 
 ```javascript
 (function () {
@@ -53,8 +121,8 @@ Applied in `<head>` so reloading in Dark Mode sets `data-theme="dark"` before CS
 })();
 ```
 
-### Example B — Atomic Multi-Item Stock Pre-Flight Check (`js/services/orderService.js`)
-Consolidates duplicate product rows first, then verifies every requested item has sufficient stock **before** mutating any product record:
+### Example 2 — Atomic Multi-Item Stock Pre-Flight Check (`js/services/orderService.js`)
+Consolidates duplicate product rows first and validates stock for **every** item before mutating any inventory:
 
 ```javascript
 const consolidatedMap = new Map();
@@ -82,8 +150,8 @@ if (stockErrors.length > 0) {
 }
 ```
 
-### Example C — Promise-Based Destructive Action Confirmation (`js/ui/modal.js`)
-Allows views to await user confirmation cleanly before executing `deleteProduct`, `cancelOrder`, or `resetDemoData`:
+### Example 3 — Promise-Based Destructive Confirmation (`js/ui/modal.js`)
+Used before deleting products, cancelling orders, or resetting demo data:
 
 ```javascript
 const confirmed = await confirmAction({
@@ -100,38 +168,31 @@ if (!confirmed) return false;
 
 ## 3. Modifications Made to AI-Generated Code
 
-1. **Scoped Event Delegation to Child View Roots (`js/ui/*.js`)**:
-   - Replaced root `#app-view` listener attachment with `.view-stack` listener attachment so route switches automatically garbage-collect old listeners instead of stacking duplicates.
-2. **One-Shot Hash Query Parameter Cleanup (`js/ui/inventoryView.js`, `js/ui/ordersView.js`)**:
-   - Added `window.history.replaceState(null, '', '#inventory')` and `window.history.replaceState(null, '', '#orders')` immediately after consuming deep-link action parameters (`?adjust=<productId>`, `?orderId=<id>`, `?action=new`). Without this modification, refreshing the browser or clicking *Reset Demo Data* while still on that URL would unexpectedly pop the modal open a second time.
-3. **Direct Stock Edit Ledger Consistency (`js/services/productService.js`)**:
-   - Enhanced `updateProduct()` so that if an admin changes a product's `stock` quantity directly inside the Edit Product modal (rather than the Inventory Adjust modal), a `Product Edit Adjustment` entry is still written to `StockAdjustment`—preventing silent discrepancies between current stock and adjustment history.
-4. **Status-Dropdown Cancellation Safeguard (`js/services/orderService.js`)**:
-   - Made `updateOrderStatus(orderId, 'Cancelled')` delegate directly to `cancelOrder(orderId)` so no caller can mark an order `Cancelled` without triggering single-restoration stock recovery.
+1. **Scoped Event Delegation to View Roots (`js/ui/*.js`):** Changed delegated `click` listeners from the persistent `#app-view` outlet to the freshly mounted `.view-stack` child node so route switches automatically tear down old listeners.
+2. **One-Shot Deep-Link Cleanup (`js/ui/inventoryView.js`, `js/ui/ordersView.js`):** Added `window.history.replaceState(...)` after consuming `?adjust=`, `?orderId=`, or `?action=new` so refreshing or resetting demo data does not reopen stale modals.
+3. **Direct Product Stock-Edit Ledger Sync (`js/services/productService.js`):** Updated `updateProduct()` to record a `StockAdjustment` entry whenever stock changes inside the Product Edit modal, keeping adjustment history consistent.
+4. **Status-Update Cancellation Guard (`js/services/orderService.js`):** Routed `updateOrderStatus(orderId, 'Cancelled')` directly through `cancelOrder(orderId)` so no status update path can bypass single-restoration stock recovery.
 
 ---
 
 ## 4. How Generated Code Was Tested
 
-1. **Automated Unit & Integration Suite (`node --test`)**:
-   - **`tests/storageAndUtils.test.js` (15 tests):** Defensive cloning, corrupted JSON recovery, `QuotaExceededError` propagation, `seedIfEmpty` idempotency, IEEE-754 currency rounding (`0.1 + 0.2 === 0.3`), SKU normalization, XSS HTML escaping, and input validators.
-   - **`tests/services.test.js` (11 tests):** Product CRUD & unique SKUs; Inventory stock adjustments, negative-stock rejection, and threshold updates; Order automatic deduction, atomic multi-item rollback, duplicate-row stock merging, idempotent single-restoration cancellation, `Completed → Pending` lock, immutable historical order prices after price edits, and deleted-product cancellation safety; Dashboard dynamic revenue excluding cancelled orders; Theme persistence.
-   - **`tests/e2eWorkflow.test.js` (3 tests):** Static verification of `index.html` assets and shell DOM IDs, clean runtime ES module import checks across all 8 UI modules, and a full multi-step admin workflow simulation across all domain services.
-2. **Syntax & Module Graph Verification**:
-   - Checked all modules with `node --check` after each milestone before committing.
-3. **Interactive Browser & Responsive Verification**:
-   - Served over HTTP (`http://127.0.0.1:4173`) to verify Light/Dark mode persistence, live search focus retention, modal keyboard accessibility (`Escape` / focus return), destructive confirmations, and responsive Desktop / Tablet / Mobile drawer layouts.
+- **Automated Unit & Integration Suite (`node --test` — 29/29 passing):**
+  - `tests/storageAndUtils.test.js` (15 tests): LocalStorage cloning, corrupted JSON recovery, `QuotaExceededError` handling, seed idempotency, IEEE-754 currency rounding, SKU normalization, XSS escaping, and validators.
+  - `tests/services.test.js` (11 tests): Product CRUD & SKU uniqueness, negative-stock guard, threshold updates, atomic order stock deduction, duplicate-row consolidation, single-restoration cancellation, `Completed → Pending` lock, immutable historical order prices, deleted-product cancellation safety, dynamic revenue excluding cancelled orders, and theme persistence.
+  - `tests/e2eWorkflow.test.js` (3 tests): Verified `index.html` asset links and required DOM shell IDs, imported all 8 UI ES modules, and executed an end-to-end multi-module workflow across all services.
+- **Syntax Verification:** Ran `node --check` on all JavaScript modules across milestones.
 
 ---
 
 ## 5. Incorrect AI Suggestions & How They Were Handled
 
-### Issue 1 — Event Delegation Leak on Persistent SPA Container (`js/ui/dashboardView.js`)
-- **Incorrect Suggestion:** In Milestone 5, the initial generated implementation of `renderDashboardView(container, ...)` called `container.addEventListener('click', ...)` directly on `#app-view`.
-- **Why It Was Wrong:** Because `#app-view` is a persistent shell element that survives across route changes, every visit to `#dashboard` would attach an additional `click` listener without removing previous ones—causing duplicate navigations and potential cross-view click interference.
-- **How It Was Handled:** Caught during review before committing Milestone 5. Scoped the listener to `const viewRoot = container.querySelector('.view-stack')`, which is destroyed and recreated on every route render so old listeners are automatically garbage-collected, and standardized this pattern across all 5 views.
+1. **Event Delegation Leak on Persistent SPA Container (`js/ui/dashboardView.js`)**
+   - **Incorrect Suggestion:** Initial generated code bound `container.addEventListener('click', ...)` onto `#app-view`, which stays mounted across route changes.
+   - **Why It Was Wrong:** Navigating back and forth between views would stack duplicate click handlers on `#app-view` and fire stale listeners on other routes.
+   - **Fix:** Bound listeners to the freshly rendered `.view-stack` element instead, ensuring old listeners are garbage-collected on every route change.
 
-### Issue 2 — Sticky Action Query Parameters Re-Opening Modals (`js/ui/inventoryView.js`, `js/ui/ordersView.js`)
-- **Incorrect Suggestion:** Initial deep-link handling read `params.get('adjust')`, `params.get('orderId')`, and `params.get('action')` to open modals when navigating from the Dashboard, but left those query parameters in `window.location.hash`.
-- **Why It Was Wrong:** If the user closed the modal and later refreshed the page (`F5`) or clicked *Reset Demo Data* (which calls `renderCurrentRoute()`), the stale query parameter in the hash caused the modal to pop open again unexpectedly.
-- **How It Was Handled:** Added `window.history.replaceState(null, '', '#inventory')` / `'#orders'` right after reading one-shot modal parameters so the hash stays clean without triggering an extra `hashchange` cycle.
+2. **Sticky Query Parameters Re-Opening Modals (`js/ui/inventoryView.js`, `js/ui/ordersView.js`)**
+   - **Incorrect Suggestion:** Initial deep-link handling opened modals from `?adjust=`, `?orderId=`, and `?action=new` without clearing the URL hash afterward.
+   - **Why It Was Wrong:** Refreshing the page or clicking *Reset Demo Data* re-triggered the modal even after the user closed it.
+   - **Fix:** Used `window.history.replaceState(null, '', '#inventory')` / `'#orders'` immediately after consuming one-shot query parameters.
