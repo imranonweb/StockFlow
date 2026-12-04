@@ -421,7 +421,7 @@ function renderInventoryTable(tableRegion) {
 
   tableRegion.innerHTML = `
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table data-table-responsive">
         <thead>
           <tr>
             <th>Product</th>
@@ -433,21 +433,35 @@ function renderInventoryTable(tableRegion) {
           </tr>
         </thead>
         <tbody>
-          ${rows.map((item) => `
+          ${rows.map((item) => {
+            const thresholdBase = Math.max(item.lowStockThreshold * 2, 10);
+            const meterPct = item.stock <= 0 ? 0 : Math.min(100, Math.max(8, Math.round((item.stock / thresholdBase) * 100)));
+            const meterClass = item.stockStatus === STOCK_STATUS.OUT_OF_STOCK
+              ? 'is-out'
+              : item.stockStatus === STOCK_STATUS.LOW_STOCK
+                ? 'is-low'
+                : 'is-healthy';
+
+            return `
             <tr>
-              <td>
+              <td data-label="Product">
                 <div style="font-weight: 600;">${escapeHtml(item.name)}</div>
                 <div class="text-muted" style="font-size: var(--text-xs);">${escapeHtml(item.category)}</div>
               </td>
-              <td><span class="text-mono">${escapeHtml(item.sku)}</span></td>
-              <td class="text-right tabular-nums" style="font-weight: 700; font-size: var(--text-base);">
-                ${item.stock}
+              <td data-label="SKU"><span class="text-mono">${escapeHtml(item.sku)}</span></td>
+              <td data-label="Current Stock" class="text-right tabular-nums" style="font-weight: 700; font-size: var(--text-base);">
+                <div class="stock-meter">
+                  <div class="stock-meter-track" aria-hidden="true">
+                    <div class="stock-meter-fill ${meterClass}" style="width: ${meterPct}%;"></div>
+                  </div>
+                  <span>${item.stock}</span>
+                </div>
               </td>
-              <td class="text-right tabular-nums text-secondary">
+              <td data-label="Threshold" class="text-right tabular-nums text-secondary">
                 ${item.lowStockThreshold}
               </td>
-              <td>${renderStockStatusBadge(item.stockStatus)}</td>
-              <td class="text-right">
+              <td data-label="Status">${renderStockStatusBadge(item.stockStatus)}</td>
+              <td data-label="Actions" class="text-right">
                 <div class="table-actions">
                   <button
                     type="button"
@@ -467,7 +481,8 @@ function renderInventoryTable(tableRegion) {
                 </div>
               </td>
             </tr>
-          `).join('')}
+          `;
+          }).join('')}
         </tbody>
       </table>
     </div>
@@ -502,7 +517,7 @@ function renderHistoryTable(historyRegion, historyCountEl) {
 
   historyRegion.innerHTML = `
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table data-table-responsive">
         <thead>
           <tr>
             <th>Time</th>
@@ -523,22 +538,22 @@ function renderHistoryTable(historyRegion, historyCountEl) {
               : '';
             return `
               <tr>
-                <td class="text-muted" style="font-size: var(--text-xs); white-space: nowrap;" title="${escapeHtml(formatDateTime(entry.timestamp))}">
+                <td data-label="Time" class="text-muted" style="font-size: var(--text-xs); white-space: nowrap;" title="${escapeHtml(formatDateTime(entry.timestamp))}">
                   <div>${escapeHtml(formatRelativeTime(entry.timestamp))}</div>
                   <div style="opacity: 0.78;">${escapeHtml(formatDateTime(entry.timestamp))}</div>
                 </td>
-                <td>
+                <td data-label="Product">
                   <div style="font-weight: 500;">${escapeHtml(entry.productName)}</div>
                   <div class="text-muted text-mono">${escapeHtml(entry.productSku)}</div>
                 </td>
-                <td>${renderMovementBadge(entry.type)}</td>
-                <td class="text-right tabular-nums" style="font-weight: 700; color: ${deltaColor};">
+                <td data-label="Type">${renderMovementBadge(entry.type)}</td>
+                <td data-label="Change" class="text-right tabular-nums" style="font-weight: 700; color: ${deltaColor};">
                   ${escapeHtml(deltaText)}
                 </td>
-                <td class="text-right tabular-nums text-secondary" style="white-space: nowrap;">
+                <td data-label="Stock Level" class="text-right tabular-nums text-secondary" style="white-space: nowrap;">
                   ${entry.previousStock} → <strong>${entry.newStock}</strong>
                 </td>
-                <td>
+                <td data-label="Reason">
                   <div style="font-weight: 500; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                     <span>${escapeHtml(entry.reason)}</span>
                     ${orderLink}

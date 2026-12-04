@@ -77,7 +77,7 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
     `
     : `
       <div class="table-wrapper">
-        <table class="data-table">
+        <table class="data-table data-table-responsive">
           <thead>
             <tr>
               <th>Order</th>
@@ -93,15 +93,15 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
               const unitCount = (order.items || []).reduce((sum, it) => sum + Number(it.quantity || 0), 0);
               return `
                 <tr class="row-clickable" data-open-order="${escapeHtml(order.id)}" title="Click to inspect order ${escapeHtml(order.id)}">
-                  <td><span class="text-mono" style="font-weight: 600;">${escapeHtml(order.id)}</span></td>
-                  <td>
+                  <td data-label="Order"><span class="text-mono" style="font-weight: 600; color: var(--color-primary);">${escapeHtml(order.id)}</span></td>
+                  <td data-label="Customer">
                     <div style="font-weight: 500;">${escapeHtml(order.customerName)}</div>
                     <div class="text-muted" style="font-size: var(--text-xs);">${escapeHtml(order.customerEmail)}</div>
                   </td>
-                  <td class="tabular-nums text-secondary">${unitCount} unit${unitCount === 1 ? '' : 's'}</td>
-                  <td class="text-right tabular-nums" style="font-weight: 600;">${formatCurrency(order.total)}</td>
-                  <td><span class="badge ${getOrderBadgeClass(order.status)}">${escapeHtml(order.status)}</span></td>
-                  <td class="text-right text-muted" style="font-size: var(--text-xs);" title="${escapeHtml(formatDateTime(order.createdAt))}">
+                  <td data-label="Items" class="tabular-nums text-secondary">${unitCount} unit${unitCount === 1 ? '' : 's'}</td>
+                  <td data-label="Total" class="text-right tabular-nums" style="font-weight: 600;">${formatCurrency(order.total)}</td>
+                  <td data-label="Status"><span class="badge ${getOrderBadgeClass(order.status)}">${escapeHtml(order.status)}</span></td>
+                  <td data-label="Placed" class="text-right text-muted" style="font-size: var(--text-xs);" title="${escapeHtml(formatDateTime(order.createdAt))}">
                     ${escapeHtml(formatRelativeTime(order.createdAt))}
                   </td>
                 </tr>
@@ -198,6 +198,28 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
 
   container.innerHTML = `
     <div class="view-stack">
+      <!-- Quick Actions Bar (Makes common admin workflows 1-click discoverable) -->
+      <section class="quick-actions-bar" aria-label="Quick actions">
+        <div class="quick-actions-copy">
+          <h2 class="quick-actions-title">Quick Operations</h2>
+          <p class="quick-actions-subtitle">Manage catalog items, update warehouse stock, or record a new customer order.</p>
+        </div>
+        <div class="quick-actions-buttons">
+          <button type="button" class="btn btn-secondary btn-sm" data-dash-nav="products" data-dash-action="new">
+            ${icon('plus', 14)}
+            <span>Add Product</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-dash-nav="inventory">
+            ${icon('sliders', 14)}
+            <span>Adjust Stock</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" data-dash-nav="orders" data-dash-action="new">
+            ${icon('shoppingBag', 14)}
+            <span>Create Order</span>
+          </button>
+        </div>
+      </section>
+
       <!-- Dynamic KPI Cards -->
       <section class="kpi-grid" aria-label="Key performance metrics">
         <button type="button" class="kpi-card" data-dash-nav="products">

@@ -3,6 +3,7 @@
  */
 
 import { seedIfEmpty, resetDemoData } from './data/seed.js';
+import { STORAGE_PREFIX, readValue, writeValue } from './data/storage.js';
 import { getInventorySummary } from './services/inventoryService.js';
 import { getTheme, toggleTheme, THEMES } from './services/themeService.js';
 import { escapeHtml, qs, qsa } from './utils/dom.js';
@@ -43,6 +44,7 @@ const ROUTES = {
 };
 
 const DEFAULT_ROUTE = 'dashboard';
+const SIDEBAR_PREF_KEY = `${STORAGE_PREFIX}sidebar_collapsed`;
 
 /**
  * Parse window.location.hash into { route, params }.
@@ -110,19 +112,23 @@ function applyThemeToDom(theme) {
  */
 export function updateSidebarAlerts() {
   const badge = qs('#nav-low-stock-badge');
-  if (!badge) return;
+  const mobileBadge = qs('#mobile-low-stock-badge');
+  if (!badge && !mobileBadge) return;
 
   try {
     const summary = getInventorySummary();
-    if (summary.alertCount > 0) {
-      badge.textContent = String(summary.alertCount);
-      badge.classList.remove('is-hidden');
-      badge.setAttribute(
-        'title',
-        `${summary.outOfStockCount} out of stock, ${summary.lowStockCount} low stock`
-      );
-    } else {
-      badge.classList.add('is-hidden');
+    for (const el of [badge, mobileBadge]) {
+      if (!el) continue;
+      if (summary.alertCount > 0) {
+        el.textContent = String(summary.alertCount);
+        el.classList.remove('is-hidden');
+        el.setAttribute(
+          'title',
+          `${summary.outOfStockCount} out of stock, ${summary.lowStockCount} low stock`
+        );
+      } else {
+        el.classList.add('is-hidden');
+      }
     }
   } catch (error) {
     console.error('[StockFlow] Failed to update sidebar badge:', error);
@@ -130,27 +136,19 @@ export function updateSidebarAlerts() {
 }
 
 /**
- * Close the mobile sidebar drawer.
+ * Apply desktop sidebar collapsed/expanded state.
+ * @param {boolean} collapsed
  */
-function closeMobileSidebar() {
-  const sidebar = qs('#sidebar');
-  const backdrop = qs('#sidebar-backdrop');
-  const openBtn = qs('#sidebar-open-btn');
-  sidebar?.classList.remove('is-open');
-  backdrop?.classList.remove('is-open');
-  openBtn?.setAttribute('aria-expanded', 'false');
-}
-
-/**
- * Open the mobile sidebar drawer.
- */
-function openMobileSidebar() {
-  const sidebar = qs('#sidebar');
-  const backdrop = qs('#sidebar-backdrop');
-  const openBtn = qs('#sidebar-open-btn');
-  sidebar?.classList.add('is-open');
-  backdrop?.classList.add('is-open');
-  openBtn?.setAttribute('aria-expanded', 'true');
+function applySidebarCollapsed(collapsed) {
+  const shell = qs('#app-shell');
+  const btn = qs('#sidebar-collapse-btn');
+  shell?.classList.toggle('is-sidebar-collapsed', collapsed);
+  if (btn) {
+    const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  }
 }
 
 /**
@@ -160,8 +158,8 @@ export function renderCurrentRoute() {
   const { route, params } = parseHash();
   const routeConfig = ROUTES[route];
 
-  // Update active navigation state
-  for (const link of qsa('.nav-link')) {
+  // Update active navigation state (desktop sidebar + mobile bottom bar)
+  for (const link of qsa('.nav-link, .mobile-nav-link')) {
     const isActive = link.dataset.route === route;
     link.classList.toggle('is-active', isActive);
     if (isActive) {
@@ -182,7 +180,6 @@ export function renderCurrentRoute() {
   if (topbarActionsEl) topbarActionsEl.innerHTML = '';
 
   updateSidebarAlerts();
-  closeMobileSidebar();
 
   if (!viewContainer) return;
 
@@ -226,14 +223,15 @@ function wireGlobalEvents() {
     }
   });
 
-  // Mobile sidebar open / close
-  qs('#sidebar-open-btn')?.addEventListener('click', openMobileSidebar);
-  qs('#sidebar-close-btn')?.addEventListener('click', closeMobileSidebar);
-  qs('#sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && qs('#sidebar')?.classList.contains('is-open')) {
-      closeMobileSidebar();
+  // Desktop collapsible sidebar toggle
+  qs('#sidebar-collapse-btn')?.addEventListener('click', () => {
+    const shell = qs('#app-shell');
+    const nextCollapsed = !shell?.classList.contains('is-sidebar-collapsed');
+    applySidebarCollapsed(nextCollapsed);
+    try {
+      writeValue(SIDEBAR_PREF_KEY, nextCollapsed ? 'true' : 'false');
+    } catch (_) {
+      // Non-critical UI preference
     }
   });
 
@@ -280,6 +278,11 @@ function bootstrap() {
   }
 
   applyThemeToDom(getTheme());
+  try {
+    applySidebarCollapsed(readValue(SIDEBAR_PREF_KEY, 'false') === 'true');
+  } catch (_) {
+    applySidebarCollapsed(false);
+  }
   wireGlobalEvents();
 
   if (!window.location.hash) {

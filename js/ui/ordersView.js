@@ -159,6 +159,9 @@ function openCreateOrderModal(onCreated) {
   `;
 
   const bodyHtml = `
+    <p class="text-secondary" style="font-size: var(--text-sm); margin-bottom: var(--space-4);">
+      Record a customer order below. Stock availability is checked across all items and deducted automatically upon creation.
+    </p>
     <form id="create-order-form" novalidate>
       <div class="form-grid" style="margin-bottom: var(--space-4);">
         <div class="form-group">
@@ -621,7 +624,7 @@ function renderOrdersTable(tableRegion) {
 
   tableRegion.innerHTML = `
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table data-table-responsive">
         <thead>
           <tr>
             <th>Order ID</th>
@@ -644,7 +647,7 @@ function renderOrdersTable(tableRegion) {
 
             return `
               <tr>
-                <td>
+                <td data-label="Order ID">
                   <button
                     type="button"
                     class="btn btn-ghost btn-sm text-mono"
@@ -654,11 +657,11 @@ function renderOrdersTable(tableRegion) {
                     ${escapeHtml(order.id)}
                   </button>
                 </td>
-                <td>
+                <td data-label="Customer">
                   <div style="font-weight: 500;">${escapeHtml(order.customerName)}</div>
                   <div class="text-muted" style="font-size: var(--text-xs);">${escapeHtml(order.customerEmail)}</div>
                 </td>
-                <td>
+                <td data-label="Items">
                   <div style="font-size: var(--text-sm); max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                     ${escapeHtml(firstItemName)}${escapeHtml(extraItems)}
                   </div>
@@ -666,12 +669,12 @@ function renderOrdersTable(tableRegion) {
                     ${totalUnits} unit${totalUnits === 1 ? '' : 's'} across ${items.length} SKU${items.length === 1 ? '' : 's'}
                   </div>
                 </td>
-                <td class="text-right tabular-nums" style="font-weight: 700;">${formatCurrency(order.total)}</td>
-                <td>${getOrderStatusBadge(order.status)}</td>
-                <td class="text-muted" style="font-size: var(--text-xs); white-space: nowrap;" title="${escapeHtml(formatDateTime(order.createdAt))}">
+                <td data-label="Total" class="text-right tabular-nums" style="font-weight: 700;">${formatCurrency(order.total)}</td>
+                <td data-label="Status">${getOrderStatusBadge(order.status)}</td>
+                <td data-label="Date" class="text-muted" style="font-size: var(--text-xs); white-space: nowrap;" title="${escapeHtml(formatDateTime(order.createdAt))}">
                   ${escapeHtml(formatRelativeTime(order.createdAt))}
                 </td>
-                <td class="text-right">
+                <td data-label="Actions" class="text-right">
                   <div class="table-actions">
                     <button
                       type="button"

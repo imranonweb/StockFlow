@@ -289,7 +289,7 @@ function renderProductsTable(tableRegion, countEl, clearBtn) {
 
   tableRegion.innerHTML = `
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table data-table-responsive">
         <thead>
           <tr>
             <th>Product</th>
@@ -304,16 +304,16 @@ function renderProductsTable(tableRegion, countEl, clearBtn) {
         <tbody>
           ${filtered.map((product) => `
             <tr>
-              <td>
+              <td data-label="Product">
                 <div style="font-weight: 600; color: var(--color-text-primary);">${escapeHtml(product.name)}</div>
-                <div class="text-muted" style="font-size: var(--text-xs);">Threshold: ${product.lowStockThreshold} units</div>
+                <div class="text-muted" style="font-size: var(--text-xs);">Alert below or at ${product.lowStockThreshold} units</div>
               </td>
-              <td><span class="text-mono">${escapeHtml(product.sku)}</span></td>
-              <td><span class="badge badge-neutral">${escapeHtml(product.category)}</span></td>
-              <td class="text-right tabular-nums" style="font-weight: 600;">${formatCurrency(product.price)}</td>
-              <td class="text-right tabular-nums" style="font-weight: 600;">${product.stock}</td>
-              <td>${renderStockBadge(product)}</td>
-              <td class="text-right">
+              <td data-label="SKU"><span class="text-mono">${escapeHtml(product.sku)}</span></td>
+              <td data-label="Category"><span class="badge badge-neutral">${escapeHtml(product.category)}</span></td>
+              <td data-label="Price" class="text-right tabular-nums" style="font-weight: 600;">${formatCurrency(product.price)}</td>
+              <td data-label="Stock" class="text-right tabular-nums" style="font-weight: 600;">${product.stock}</td>
+              <td data-label="Status">${renderStockBadge(product)}</td>
+              <td data-label="Actions" class="text-right">
                 <div class="table-actions">
                   <button
                     type="button"
@@ -376,7 +376,7 @@ function syncCategoryOptions(selectEl) {
  * @param {HTMLElement} container
  * @param {{ topbarActionsEl: HTMLElement | null, navigateTo: Function, updateSidebarAlerts: Function }} context
  */
-export function renderProductsView(container, { topbarActionsEl, navigateTo, updateSidebarAlerts }) {
+export function renderProductsView(container, { params, topbarActionsEl, navigateTo, updateSidebarAlerts }) {
   const triggerAddProduct = () => {
     openProductFormModal(null, () => {
       syncCategoryOptions(categorySelect);
@@ -547,4 +547,9 @@ export function renderProductsView(container, { topbarActionsEl, navigateTo, upd
       }
     }
   });
+
+  if (params?.get('action') === 'new') {
+    window.history.replaceState(null, '', '#products');
+    triggerAddProduct();
+  }
 }

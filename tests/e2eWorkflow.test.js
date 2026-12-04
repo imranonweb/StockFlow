@@ -39,9 +39,7 @@ describe('Static Shell & Module Graph Integrity', () => {
     // Verify every persistent shell ID queried by app.js, modal.js, and toast.js exists in index.html
     const requiredShellIds = [
       'sidebar',
-      'sidebar-backdrop',
-      'sidebar-open-btn',
-      'sidebar-close-btn',
+      'sidebar-collapse-btn',
       'nav-low-stock-badge',
       'reset-demo-btn',
       'page-title',
