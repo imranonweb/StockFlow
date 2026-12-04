@@ -20,6 +20,9 @@ import {
   getAdjustmentHistory,
 } from '../services/inventoryService.js';
 import { getProductById } from '../services/productService.js';
+import { getSmartLowStockAlerts, ALERT_SEVERITY } from '../services/alertService.js';
+import { exportInventoryHistoryCsv } from '../services/csvService.js';
+import { downloadCsvFile } from '../utils/csv.js';
 import { escapeHtml, debounce } from '../utils/dom.js';
 import { formatDateTime, formatRelativeTime } from '../utils/formatters.js';
 import { icon } from './icons.js';
@@ -93,7 +96,11 @@ function applyFormErrors(form, errors = {}) {
  * @param {object} product
  * @param {() => void} onUpdated
  */
-function openAdjustStockModal(product, onUpdated) {
+function openAdjustStockModal(product, onUpdated, suggestedQty = 1) {
+  const initialQty = Number.isInteger(Number(suggestedQty)) && Number(suggestedQty) >= 1
+    ? Number(suggestedQty)
+    : 1;
+
   const bodyHtml = `
     <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-subtle); border: 1px solid var(--color-border); margin-bottom: var(--space-4);">
       <div style="min-width: 0;">
@@ -128,7 +135,7 @@ function openAdjustStockModal(product, onUpdated) {
             inputmode="numeric"
             class="form-input tabular-nums"
             placeholder="e.g., 10"
-            value="1"
+            value="${initialQty}"
             required
           />
           <span class="form-error" data-error-for="quantity"></span>
@@ -137,7 +144,7 @@ function openAdjustStockModal(product, onUpdated) {
         <div class="form-group form-group-full">
           <div id="adj-preview-box" style="padding: 0.6rem 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-bg-subtle); font-size: var(--text-sm); display: flex; justify-content: space-between; align-items: center;">
             <span class="text-secondary">Resulting Stock Preview</span>
-            <strong id="adj-preview-value" class="tabular-nums">${product.stock} → ${product.stock + 1}</strong>
+            <strong id="adj-preview-value" class="tabular-nums">${product.stock} → ${product.stock + initialQty}</strong>
           </div>
         </div>
 
@@ -591,11 +598,24 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
 
   if (topbarActionsEl) {
     topbarActionsEl.innerHTML = `
+      <button type="button" class="btn btn-secondary btn-sm" id="inv-export-history-btn" title="Export stock adjustment history to CSV">
+        ${icon('download', 15)}
+        <span class="hide-xs">Export Ledger</span>
+      </button>
       <button type="button" class="btn btn-secondary btn-sm" id="inv-goto-products-btn">
         ${icon('package', 15)}
-        <span>Manage Catalog</span>
+        <span>Catalog</span>
       </button>
     `;
+    topbarActionsEl.querySelector('#inv-export-history-btn')?.addEventListener('click', () => {
+      try {
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadCsvFile(`stockflow-inventory-ledger-${stamp}.csv`, exportInventoryHistoryCsv());
+        toastSuccess('Exported stock adjustment history to CSV.');
+      } catch (error) {
+        toastError(error.message || 'Failed to export inventory ledger.');
+      }
+    });
     topbarActionsEl.querySelector('#inv-goto-products-btn')?.addEventListener('click', () => {
       navigateTo('products');
     });
@@ -605,6 +625,9 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
     <div class="view-stack">
       <!-- Inventory Summary KPI Strip -->
       <section id="inventory-summary-region" class="kpi-grid" aria-label="Inventory summary"></section>
+
+      <!-- Smart Restock Recommendations (Bonus Feature) -->
+      <section id="inventory-smart-alerts-region" aria-label="Smart restock recommendations"></section>
 
       <!-- Current Stock Table -->
       <section class="card">
@@ -678,6 +701,7 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
 
   const viewRoot = container.querySelector('.view-stack');
   const summaryRegion = viewRoot.querySelector('#inventory-summary-region');
+  const smartAlertsRegion = viewRoot.querySelector('#inventory-smart-alerts-region');
   const tabsEl = viewRoot.querySelector('#inventory-status-tabs');
   const searchInput = viewRoot.querySelector('#inventory-search-input');
   const sortSelect = viewRoot.querySelector('#inventory-sort-select');
@@ -687,8 +711,60 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
   const historySearchInput = viewRoot.querySelector('#inventory-history-search');
   const historyTypeSelect = viewRoot.querySelector('#inventory-history-type');
 
+  const renderSmartAlertsBanner = () => {
+    if (!smartAlertsRegion) return;
+    const alerts = getSmartLowStockAlerts({ limit: 4 });
+    if (alerts.length === 0) {
+      smartAlertsRegion.innerHTML = '';
+      return;
+    }
+
+    smartAlertsRegion.innerHTML = `
+      <div class="card">
+        <div class="card-header">
+          <div style="display: flex; align-items: center; gap: var(--space-2);">
+            <span class="kpi-icon kpi-icon-warning" style="width: 28px; height: 28px;">${icon('zap', 15)}</span>
+            <div>
+              <h2 class="card-title">Smart Restock Recommendations</h2>
+              <p class="card-subtitle">Suggested reorder quantities based on threshold buffers and recent sales velocity</p>
+            </div>
+          </div>
+          <span class="badge badge-warning">${alerts.length} action${alerts.length === 1 ? '' : 's'} suggested</span>
+        </div>
+        <div class="card-body card-body-flush">
+          <ul class="alert-list">
+            ${alerts.map((alert) => {
+              const badgeClass = alert.severity === ALERT_SEVERITY.CRITICAL ? 'badge-danger' : 'badge-warning';
+              const badgeLabel = alert.severity === ALERT_SEVERITY.CRITICAL ? 'Critical' : alert.severity === ALERT_SEVERITY.HIGH ? 'High Risk' : 'Low Stock';
+              return `
+                <li class="alert-item">
+                  <div class="alert-item-main">
+                    <div class="alert-item-name">${escapeHtml(alert.productName)} <span class="text-mono text-muted" style="font-weight: 400;">(${escapeHtml(alert.productSku)})</span></div>
+                    <div class="text-muted" style="font-size: var(--text-xs); margin-top: 2px;">${escapeHtml(alert.insight)}</div>
+                  </div>
+                  <div class="alert-item-right">
+                    <span class="badge ${badgeClass}">${badgeLabel}</span>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      data-inv-adjust="${escapeHtml(alert.productId)}"
+                      data-inv-qty="${alert.suggestedReorderQty}"
+                    >
+                      Restock +${alert.suggestedReorderQty}
+                    </button>
+                  </div>
+                </li>
+              `;
+            }).join('')}
+          </ul>
+        </div>
+      </div>
+    `;
+  };
+
   const refreshAllRegions = () => {
     renderSummaryAndTabs(summaryRegion, tabsEl);
+    renderSmartAlertsBanner();
     renderInventoryTable(tableRegion);
     renderHistoryTable(historyRegion, historyCountEl);
     updateSidebarAlerts();
@@ -748,7 +824,8 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
         toastError('Product not found.');
         return;
       }
-      openAdjustStockModal(product, refreshAllRegions);
+      const suggestedQty = Number(adjustBtn.dataset.invQty) || 1;
+      openAdjustStockModal(product, refreshAllRegions, suggestedQty);
       return;
     }
 
@@ -769,15 +846,16 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
     }
   });
 
-  // Handle deep-link ?adjust=<productId> (e.g., Restock button from Dashboard)
+  // Handle deep-link ?adjust=<productId>&qty=<suggested> (e.g., Smart Restock from Dashboard)
   const adjustProductId = params.get('adjust');
+  const suggestedQtyParam = Number(params.get('qty')) || 1;
   if (adjustProductId || paramStatus) {
     window.history.replaceState(null, '', '#inventory');
   }
   if (adjustProductId) {
     const target = getProductById(adjustProductId);
     if (target) {
-      openAdjustStockModal(target, refreshAllRegions);
+      openAdjustStockModal(target, refreshAllRegions, suggestedQtyParam);
     }
   }
 }

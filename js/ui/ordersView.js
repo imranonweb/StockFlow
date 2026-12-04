@@ -21,6 +21,8 @@ import {
   cancelOrder,
 } from '../services/orderService.js';
 import { getAllProducts } from '../services/productService.js';
+import { exportOrdersCsv } from '../services/csvService.js';
+import { downloadCsvFile } from '../utils/csv.js';
 import { escapeHtml, debounce } from '../utils/dom.js';
 import { formatCurrency, formatDateTime, formatRelativeTime, roundCurrency } from '../utils/formatters.js';
 import { icon } from './icons.js';
@@ -775,11 +777,24 @@ export function renderOrdersView(container, { params, topbarActionsEl, updateSid
 
   if (topbarActionsEl) {
     topbarActionsEl.innerHTML = `
+      <button type="button" class="btn btn-secondary btn-sm" id="ord-topbar-export-btn" title="Export orders report as CSV">
+        ${icon('download', 15)}
+        <span class="hide-xs">Export CSV</span>
+      </button>
       <button type="button" class="btn btn-primary btn-sm" id="ord-topbar-create-btn">
         ${icon('plus', 15)}
         <span>Create Order</span>
       </button>
     `;
+    topbarActionsEl.querySelector('#ord-topbar-export-btn')?.addEventListener('click', () => {
+      try {
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadCsvFile(`stockflow-orders-${stamp}.csv`, exportOrdersCsv());
+        toastSuccess('Exported orders report to CSV.');
+      } catch (error) {
+        toastError(error.message || 'Failed to export orders CSV.');
+      }
+    });
     topbarActionsEl.querySelector('#ord-topbar-create-btn')?.addEventListener('click', () => {
       openCreateOrderModal(refreshAll);
     });

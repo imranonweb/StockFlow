@@ -108,6 +108,12 @@ button {
   text-align: right;
 }
 
+@media (max-width: 520px) {
+  .hide-xs {
+    display: none;
+  }
+}
+
 /* Theme toggle icon visibility */
 [data-theme="light"] .icon-sun {
   display: none;

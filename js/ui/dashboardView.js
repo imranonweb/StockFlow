@@ -9,8 +9,8 @@
  */
 
 import { getDashboardMetrics } from '../services/dashboardService.js';
+import { getSmartLowStockAlerts, ALERT_SEVERITY } from '../services/alertService.js';
 import { ORDER_STATUSES } from '../services/orderService.js';
-import { STOCK_STATUS } from '../services/inventoryService.js';
 import { escapeHtml } from '../utils/dom.js';
 import { formatCurrency, formatDateTime, formatRelativeTime } from '../utils/formatters.js';
 import { icon } from './icons.js';
@@ -112,7 +112,9 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
       </div>
     `;
 
-  const lowStockHtml = metrics.attentionProducts.length === 0
+  const smartAlerts = getSmartLowStockAlerts({ limit: 6 });
+
+  const lowStockHtml = smartAlerts.length === 0
     ? `
       <div class="empty-state">
         <div class="empty-state-icon" style="background: var(--color-success-soft); color: var(--color-success);">
@@ -124,18 +126,29 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
     `
     : `
       <ul class="alert-list">
-        ${metrics.attentionProducts.map((product) => {
-          const isOut = product.stockStatus === STOCK_STATUS.OUT_OF_STOCK;
-          const badgeClass = isOut ? 'badge-danger' : 'badge-warning';
-          const badgeLabel = isOut ? 'Out of Stock' : 'Low Stock';
+        ${smartAlerts.map((alert) => {
+          const badgeClass = alert.severity === ALERT_SEVERITY.CRITICAL
+            ? 'badge-danger'
+            : alert.severity === ALERT_SEVERITY.HIGH
+              ? 'badge-warning'
+              : 'badge-info';
+          const badgeLabel = alert.severity === ALERT_SEVERITY.CRITICAL
+            ? 'Critical · Out'
+            : alert.severity === ALERT_SEVERITY.HIGH
+              ? 'High Risk'
+              : 'Low Stock';
           return `
             <li class="alert-item">
               <div class="alert-item-main">
-                <div class="alert-item-name">${escapeHtml(product.name)}</div>
+                <div class="alert-item-name">${escapeHtml(alert.productName)}</div>
                 <div class="alert-item-meta">
-                  <span class="text-mono">${escapeHtml(product.sku)}</span>
+                  <span class="text-mono">${escapeHtml(alert.productSku)}</span>
                   <span>•</span>
-                  <span class="tabular-nums"><strong>${product.stock}</strong> / threshold ${product.lowStockThreshold}</span>
+                  <span class="tabular-nums"><strong>${alert.stock}</strong> / threshold ${alert.lowStockThreshold}</span>
+                  ${alert.recentUnitsSold > 0 ? `<span>•</span><span>${alert.recentUnitsSold} sold</span>` : ''}
+                </div>
+                <div class="text-muted" style="font-size: var(--text-xs); margin-top: 3px;">
+                  ${escapeHtml(alert.insight)}
                 </div>
               </div>
               <div class="alert-item-right">
@@ -143,9 +156,11 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
                 <button
                   type="button"
                   class="btn btn-secondary btn-sm"
-                  data-restock-product="${escapeHtml(product.id)}"
+                  data-restock-product="${escapeHtml(alert.productId)}"
+                  data-restock-qty="${alert.suggestedReorderQty}"
+                  title="Pre-fill suggested restock of +${alert.suggestedReorderQty} units"
                 >
-                  Restock
+                  Restock +${alert.suggestedReorderQty}
                 </button>
               </div>
             </li>
@@ -286,8 +301,8 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Low-Stock &amp; Out-of-Stock</h2>
-              <p class="card-subtitle">Products at or below configured thresholds</p>
+              <h2 class="card-title">Smart Low-Stock Alerts</h2>
+              <p class="card-subtitle">Prioritized by stockout risk and recent order demand</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" data-dash-nav="inventory">
               <span>Inventory</span>
@@ -325,7 +340,9 @@ export function renderDashboardView(container, { topbarActionsEl, navigateTo }) 
   viewRoot?.addEventListener('click', (event) => {
     const restockBtn = event.target.closest('[data-restock-product]');
     if (restockBtn) {
-      navigateTo('inventory', { adjust: restockBtn.dataset.restockProduct });
+      const params = { adjust: restockBtn.dataset.restockProduct };
+      if (restockBtn.dataset.restockQty) params.qty = restockBtn.dataset.restockQty;
+      navigateTo('inventory', params);
       return;
     }
 

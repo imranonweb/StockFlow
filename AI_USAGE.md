@@ -177,10 +177,11 @@ if (!confirmed) return false;
 
 ## 4. How Generated Code Was Tested
 
-- **Automated Unit & Integration Suite (`node --test` — 29/29 passing):**
+- **Automated Unit & Integration Suite (`node --test` — 34/34 passing):**
   - `tests/storageAndUtils.test.js` (15 tests): LocalStorage cloning, corrupted JSON recovery, `QuotaExceededError` handling, seed idempotency, IEEE-754 currency rounding, SKU normalization, XSS escaping, and validators.
   - `tests/services.test.js` (11 tests): Product CRUD & SKU uniqueness, negative-stock guard, threshold updates, atomic order stock deduction, duplicate-row consolidation, single-restoration cancellation, `Completed → Pending` lock, immutable historical order prices, deleted-product cancellation safety, dynamic revenue excluding cancelled orders, and theme persistence.
   - `tests/e2eWorkflow.test.js` (3 tests): Verified `index.html` asset links and required DOM shell IDs, imported all 8 UI ES modules, and executed an end-to-end multi-module workflow across all services.
+  - `tests/bonusFeatures.test.js` (5 tests): Verified RFC-4180 CSV escaping/parsing and formula-injection guards, Smart Low-Stock Alert severity & reorder quantity calculations, CSV exports (Products, Inventory Ledger, Orders, Template), and CSV product import validation including catalog + in-file duplicate SKU detection.
 - **Syntax Verification:** Ran `node --check` on all JavaScript modules across milestones.
 
 ---
@@ -196,3 +197,8 @@ if (!confirmed) return false;
    - **Incorrect Suggestion:** Initial deep-link handling opened modals from `?adjust=`, `?orderId=`, and `?action=new` without clearing the URL hash afterward.
    - **Why It Was Wrong:** Refreshing the page or clicking *Reset Demo Data* re-triggered the modal even after the user closed it.
    - **Fix:** Used `window.history.replaceState(null, '', '#inventory')` / `'#orders'` immediately after consuming one-shot query parameters.
+
+3. **CSS Cascade Order Forcing Mobile Button Visibility on Desktop (`index.html`, `css/layout.css`)**
+   - **Incorrect Suggestion:** `index.html` initially loaded `css/layout.css` before `css/components.css`.
+   - **Why It Was Wrong:** `.btn { display: inline-flex; }` in `components.css` had equal specificity and loaded later than `.sidebar-open-btn { display: none; }` in `layout.css`, causing the mobile hamburger button to appear on desktop and dim the screen when clicked.
+   - **Fix:** Reordered stylesheets so `components.css` loads before `layout.css`, removed the redundant drawer toggle/backdrop, and switched tablet/mobile (`<= 900px`) cleanly to the bottom navigation bar.

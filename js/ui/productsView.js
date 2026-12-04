@@ -18,6 +18,13 @@ import {
   deleteProduct,
 } from '../services/productService.js';
 import { getStockStatus, STOCK_STATUS } from '../services/inventoryService.js';
+import {
+  exportProductsCsv,
+  getProductImportTemplateCsv,
+  previewProductCsvImport,
+  commitProductCsvImport,
+} from '../services/csvService.js';
+import { downloadCsvFile } from '../utils/csv.js';
 import { escapeHtml, debounce } from '../utils/dom.js';
 import { formatCurrency } from '../utils/formatters.js';
 import { icon } from './icons.js';
@@ -372,6 +379,174 @@ function syncCategoryOptions(selectEl) {
 }
 
 /**
+ * Open the CSV Product Import modal with template download, file upload / paste,
+ * and live row-by-row validation preview before committing.
+ * @param {() => void} onImported
+ */
+function openCsvImportModal(onImported) {
+  const bodyHtml = `
+    <div style="display: flex; flex-direction: column; gap: var(--space-4);">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-subtle); border: 1px solid var(--color-border);">
+        <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">
+          Required columns: <span class="text-mono">name, sku, category, price, stock</span> (optional: <span class="text-mono">lowStockThreshold</span>)
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="csv-download-template-btn">
+          ${icon('download', 14)}
+          <span>Sample CSV</span>
+        </button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="csv-file-input">Upload CSV File</label>
+        <input id="csv-file-input" type="file" accept=".csv,text/csv" class="form-input" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="csv-text-input">Or Paste CSV Content</label>
+        <textarea
+          id="csv-text-input"
+          class="form-textarea text-mono"
+          style="min-height: 110px;"
+          placeholder="name,sku,category,price,stock,lowStockThreshold&#10;ProStand Laptop Riser,PS-AC-150,Accessories,49.99,25,6"
+        ></textarea>
+      </div>
+
+      <div id="csv-preview-region"></div>
+    </div>
+  `;
+
+  const footerHtml = `
+    <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+    <button type="button" class="btn btn-primary" id="csv-commit-btn" disabled>Import Valid Products</button>
+  `;
+
+  openModal({
+    title: 'Import Products from CSV',
+    size: 'lg',
+    bodyHtml,
+    footerHtml,
+    onMount: (modalEl, close) => {
+      const templateBtn = modalEl.querySelector('#csv-download-template-btn');
+      const fileInput = modalEl.querySelector('#csv-file-input');
+      const textInput = modalEl.querySelector('#csv-text-input');
+      const previewRegion = modalEl.querySelector('#csv-preview-region');
+      const commitBtn = modalEl.querySelector('#csv-commit-btn');
+
+      const updatePreview = () => {
+        const raw = textInput?.value ?? '';
+        if (!raw.trim()) {
+          previewRegion.innerHTML = '';
+          if (commitBtn) {
+            commitBtn.disabled = true;
+            commitBtn.textContent = 'Import Valid Products';
+          }
+          return;
+        }
+
+        const preview = previewProductCsvImport(raw);
+        if (!preview.ok) {
+          previewRegion.innerHTML = `
+            <div style="padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-danger-soft); border: 1px solid var(--color-danger-border); color: var(--color-danger); font-size: var(--text-sm);">
+              ${escapeHtml(preview.headerError)}
+            </div>
+          `;
+          if (commitBtn) {
+            commitBtn.disabled = true;
+            commitBtn.textContent = 'Import Valid Products';
+          }
+          return;
+        }
+
+        if (commitBtn) {
+          commitBtn.disabled = preview.validCount === 0;
+          commitBtn.textContent = `Import ${preview.validCount} Valid Product${preview.validCount === 1 ? '' : 's'}`;
+        }
+
+        previewRegion.innerHTML = `
+          <div style="display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2);">
+            <span class="badge badge-neutral">${preview.totalRows} row${preview.totalRows === 1 ? '' : 's'} parsed</span>
+            <span class="badge badge-success">${preview.validCount} valid</span>
+            ${preview.invalidCount > 0 ? `<span class="badge badge-danger">${preview.invalidCount} invalid (will be skipped)</span>` : ''}
+          </div>
+          <div class="table-wrapper" style="max-height: 220px; border: 1px solid var(--color-border); border-radius: var(--radius-md);">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Product</th>
+                  <th>SKU</th>
+                  <th class="text-right">Price</th>
+                  <th class="text-right">Stock</th>
+                  <th>Validation</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${preview.rows.map((row) => {
+                  const errorMsg = Object.values(row.errors).join(' ');
+                  return `
+                    <tr>
+                      <td class="tabular-nums text-muted">#${row.rowNumber}</td>
+                      <td>${escapeHtml(row.raw.name || '—')}</td>
+                      <td class="text-mono">${escapeHtml(row.sanitized?.sku || row.raw.sku || '—')}</td>
+                      <td class="text-right tabular-nums">${row.sanitized ? formatCurrency(row.sanitized.price) : escapeHtml(row.raw.price || '—')}</td>
+                      <td class="text-right tabular-nums">${row.sanitized ? row.sanitized.stock : escapeHtml(row.raw.stock || '—')}</td>
+                      <td>
+                        ${row.valid
+                          ? '<span class="badge badge-success">Ready</span>'
+                          : `<span class="text-secondary" style="color: var(--color-danger); font-size: var(--text-xs);">${escapeHtml(errorMsg)}</span>`}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      };
+
+      templateBtn?.addEventListener('click', () => {
+        downloadCsvFile('stockflow-product-import-template.csv', getProductImportTemplateCsv());
+        toastSuccess('Downloaded sample CSV template.');
+      });
+
+      fileInput?.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (textInput) {
+            textInput.value = String(reader.result || '');
+            updatePreview();
+          }
+        };
+        reader.onerror = () => toastError('Could not read selected CSV file.');
+        reader.readAsText(file);
+      });
+
+      textInput?.addEventListener('input', debounce(updatePreview, 180));
+
+      commitBtn?.addEventListener('click', () => {
+        try {
+          const result = commitProductCsvImport(textInput?.value ?? '');
+          if (!result.ok) {
+            toastError(result.error || 'CSV import failed.');
+            return;
+          }
+          close();
+          const { importedCount, skippedCount } = result.data;
+          toastSuccess(
+            `Imported ${importedCount} product${importedCount === 1 ? '' : 's'}${skippedCount > 0 ? ` (${skippedCount} invalid skipped)` : ''}.`
+          );
+          onImported();
+        } catch (error) {
+          toastError(error.message || 'Failed to import CSV products.');
+        }
+      });
+    },
+  });
+}
+
+/**
  * Render the Product Management view.
  * @param {HTMLElement} container
  * @param {{ topbarActionsEl: HTMLElement | null, navigateTo: Function, updateSidebarAlerts: Function }} context
@@ -385,13 +560,41 @@ export function renderProductsView(container, { params, topbarActionsEl, navigat
     });
   };
 
+  const triggerImportCsv = () => {
+    openCsvImportModal(() => {
+      syncCategoryOptions(categorySelect);
+      renderProductsTable(tableRegion, countEl, clearBtn);
+      updateSidebarAlerts();
+    });
+  };
+
+  const triggerExportCsv = () => {
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadCsvFile(`stockflow-products-${stamp}.csv`, exportProductsCsv());
+      toastSuccess('Exported products report to CSV.');
+    } catch (error) {
+      toastError(error.message || 'Failed to export products CSV.');
+    }
+  };
+
   if (topbarActionsEl) {
     topbarActionsEl.innerHTML = `
+      <button type="button" class="btn btn-secondary btn-sm" id="prod-topbar-import-btn" title="Import products from CSV">
+        ${icon('upload', 15)}
+        <span class="hide-xs">Import CSV</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" id="prod-topbar-export-btn" title="Export products report as CSV">
+        ${icon('download', 15)}
+        <span class="hide-xs">Export CSV</span>
+      </button>
       <button type="button" class="btn btn-primary btn-sm" id="prod-topbar-add-btn">
         ${icon('plus', 15)}
         <span>Add Product</span>
       </button>
     `;
+    topbarActionsEl.querySelector('#prod-topbar-import-btn')?.addEventListener('click', triggerImportCsv);
+    topbarActionsEl.querySelector('#prod-topbar-export-btn')?.addEventListener('click', triggerExportCsv);
     topbarActionsEl.querySelector('#prod-topbar-add-btn')?.addEventListener('click', triggerAddProduct);
   }
 
