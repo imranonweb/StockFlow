@@ -10,6 +10,7 @@ import { confirmAction } from './ui/modal.js';
 import { toastSuccess, toastError, toastInfo } from './ui/toast.js';
 import { icon } from './ui/icons.js';
 import { renderDashboardView } from './ui/dashboardView.js';
+import { renderProductsView } from './ui/productsView.js';
 
 /**
  * Placeholder factory for views scheduled in upcoming milestones (M5–M9).
@@ -41,7 +42,7 @@ const ROUTES = {
   products: {
     title: 'Products',
     subtitle: 'Manage your catalog, pricing, SKUs, and categories',
-    render: createPendingView('Products', 'Milestone 6'),
+    render: renderProductsView,
   },
   inventory: {
     title: 'Inventory',

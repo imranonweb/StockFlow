@@ -1,0 +1,550 @@
+/**
+ * Product Management View (15 Marks).
+ *
+ * Features:
+ *  - Add, edit, and delete products (confirmation before delete)
+ *  - Live search (without losing input focus), category filter, price/stock/name sorting
+ *  - Inline field-level validation synced directly with validators.js
+ *  - Stock status badges and quick link to Inventory stock adjustments
+ */
+
+import {
+  getAllProducts,
+  getCategories,
+  getProductById,
+  queryProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+} from '../services/productService.js';
+import { getStockStatus, STOCK_STATUS } from '../services/inventoryService.js';
+import { escapeHtml, debounce } from '../utils/dom.js';
+import { formatCurrency } from '../utils/formatters.js';
+import { icon } from './icons.js';
+import { openModal, confirmAction } from './modal.js';
+import { toastSuccess, toastError } from './toast.js';
+
+const viewState = {
+  search: '',
+  category: 'all',
+  sortBy: 'newest',
+};
+
+/**
+ * Render semantic stock status badge for a product.
+ * @param {{ stock: number, lowStockThreshold: number }} product
+ */
+function renderStockBadge(product) {
+  const status = getStockStatus(product);
+  if (status === STOCK_STATUS.OUT_OF_STOCK) {
+    return '<span class="badge badge-danger">Out of Stock</span>';
+  }
+  if (status === STOCK_STATUS.LOW_STOCK) {
+    return '<span class="badge badge-warning">Low Stock</span>';
+  }
+  return '<span class="badge badge-success">In Stock</span>';
+}
+
+/**
+ * Apply field-level validation errors onto a form inside a modal.
+ * @param {HTMLFormElement} form
+ * @param {Record<string, string>} errors
+ */
+function applyFormErrors(form, errors = {}) {
+  for (const el of form.querySelectorAll('.is-invalid')) {
+    el.classList.remove('is-invalid');
+  }
+  for (const errEl of form.querySelectorAll('[data-error-for]')) {
+    errEl.textContent = '';
+  }
+
+  for (const [field, message] of Object.entries(errors)) {
+    const input = form.querySelector(`[name="${field}"]`);
+    const errEl = form.querySelector(`[data-error-for="${field}"]`);
+    if (input) input.classList.add('is-invalid');
+    if (errEl) errEl.textContent = message;
+  }
+
+  const firstInvalid = form.querySelector('.is-invalid');
+  if (firstInvalid instanceof HTMLElement) {
+    firstInvalid.focus();
+  }
+}
+
+/**
+ * Open the Add or Edit Product modal.
+ * @param {object | null} product
+ * @param {() => void} onSaved
+ */
+function openProductFormModal(product, onSaved) {
+  const isEdit = Boolean(product);
+  const categories = getCategories();
+
+  const bodyHtml = `
+    <form id="product-form" novalidate>
+      <div class="form-grid">
+        <div class="form-group form-group-full">
+          <label class="form-label" for="prod-name">Product Name <span class="required-mark">*</span></label>
+          <input
+            id="prod-name"
+            name="name"
+            type="text"
+            class="form-input"
+            placeholder="e.g., AeroKey Mechanical Keyboard 75%"
+            value="${escapeHtml(product?.name ?? '')}"
+            required
+          />
+          <span class="form-error" data-error-for="name"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prod-sku">SKU <span class="required-mark">*</span></label>
+          <input
+            id="prod-sku"
+            name="sku"
+            type="text"
+            class="form-input text-mono"
+            placeholder="e.g., AK-KB-075"
+            value="${escapeHtml(product?.sku ?? '')}"
+            required
+          />
+          <span class="form-hint">Auto-normalized to uppercase; must be unique.</span>
+          <span class="form-error" data-error-for="sku"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prod-category">Category <span class="required-mark">*</span></label>
+          <input
+            id="prod-category"
+            name="category"
+            type="text"
+            list="product-categories-datalist"
+            class="form-input"
+            placeholder="Select or type category"
+            value="${escapeHtml(product?.category ?? '')}"
+            required
+          />
+          <datalist id="product-categories-datalist">
+            ${categories.map((cat) => `<option value="${escapeHtml(cat)}"></option>`).join('')}
+          </datalist>
+          <span class="form-error" data-error-for="category"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prod-price">Unit Price (USD) <span class="required-mark">*</span></label>
+          <input
+            id="prod-price"
+            name="price"
+            type="number"
+            step="0.01"
+            min="0.01"
+            inputmode="decimal"
+            class="form-input tabular-nums"
+            placeholder="0.00"
+            value="${product ? escapeHtml(product.price) : ''}"
+            required
+          />
+          ${isEdit ? '<span class="form-hint">Existing order prices remain unchanged.</span>' : ''}
+          <span class="form-error" data-error-for="price"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prod-stock">Stock Quantity <span class="required-mark">*</span></label>
+          <input
+            id="prod-stock"
+            name="stock"
+            type="number"
+            step="1"
+            min="0"
+            inputmode="numeric"
+            class="form-input tabular-nums"
+            placeholder="0"
+            value="${product ? escapeHtml(product.stock) : '0'}"
+            required
+          />
+          <span class="form-error" data-error-for="stock"></span>
+        </div>
+
+        <div class="form-group form-group-full">
+          <label class="form-label" for="prod-threshold">Low-Stock Alert Threshold <span class="required-mark">*</span></label>
+          <input
+            id="prod-threshold"
+            name="lowStockThreshold"
+            type="number"
+            step="1"
+            min="0"
+            inputmode="numeric"
+            class="form-input tabular-nums"
+            placeholder="5"
+            value="${product ? escapeHtml(product.lowStockThreshold) : '5'}"
+            required
+          />
+          <span class="form-hint">Products at or below this quantity (and above 0) are flagged as Low Stock.</span>
+          <span class="form-error" data-error-for="lowStockThreshold"></span>
+        </div>
+      </div>
+    </form>
+  `;
+
+  const footerHtml = `
+    <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+    <button type="submit" form="product-form" class="btn btn-primary">
+      ${isEdit ? 'Save Changes' : 'Add Product'}
+    </button>
+  `;
+
+  openModal({
+    title: isEdit ? `Edit Product — ${product.sku}` : 'Add New Product',
+    size: 'md',
+    bodyHtml,
+    footerHtml,
+    onMount: (modalEl, close) => {
+      const form = modalEl.querySelector('#product-form');
+      if (!(form instanceof HTMLFormElement)) return;
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const payload = {
+          name: formData.get('name'),
+          sku: formData.get('sku'),
+          category: formData.get('category'),
+          price: formData.get('price'),
+          stock: formData.get('stock'),
+          lowStockThreshold: formData.get('lowStockThreshold'),
+        };
+
+        try {
+          const result = isEdit
+            ? updateProduct(product.id, payload)
+            : createProduct(payload);
+
+          if (!result.ok) {
+            applyFormErrors(form, result.errors || {});
+            toastError(result.error || 'Please fix the highlighted fields.');
+            return;
+          }
+
+          close();
+          toastSuccess(
+            isEdit
+              ? `Updated "${result.data.name}" (${result.data.sku}).`
+              : `Added "${result.data.name}" (${result.data.sku}) to catalog.`
+          );
+          onSaved();
+        } catch (error) {
+          toastError(error.message || 'Failed to save product.');
+        }
+      });
+    },
+  });
+}
+
+/**
+ * Render the Products table region only (keeps search input focused while typing).
+ * @param {HTMLElement} tableRegion
+ * @param {HTMLElement | null} countEl
+ * @param {HTMLElement | null} clearBtn
+ */
+function renderProductsTable(tableRegion, countEl, clearBtn) {
+  const allProducts = getAllProducts();
+  const filtered = queryProducts(viewState);
+  const hasFilters = Boolean(viewState.search.trim()) || viewState.category !== 'all';
+
+  if (countEl) {
+    countEl.textContent = `Showing ${filtered.length} of ${allProducts.length} product${allProducts.length === 1 ? '' : 's'}`;
+  }
+  if (clearBtn) {
+    clearBtn.classList.toggle('is-hidden', !hasFilters);
+  }
+
+  if (allProducts.length === 0) {
+    tableRegion.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">${icon('package', 22)}</div>
+        <h3 class="empty-state-title">Your product catalog is empty</h3>
+        <p class="empty-state-desc">Add your first product with a SKU, category, price, and starting stock level.</p>
+        <button type="button" class="btn btn-primary btn-sm" data-prod-add>
+          ${icon('plus', 14)}
+          <span>Add Product</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    tableRegion.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">${icon('search', 22)}</div>
+        <h3 class="empty-state-title">No matching products</h3>
+        <p class="empty-state-desc">Try adjusting your search keywords or category filter.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-prod-clear-filters>
+          Clear Filters
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  tableRegion.innerHTML = `
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>SKU</th>
+            <th>Category</th>
+            <th class="text-right">Price</th>
+            <th class="text-right">Stock</th>
+            <th>Status</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map((product) => `
+            <tr>
+              <td>
+                <div style="font-weight: 600; color: var(--color-text-primary);">${escapeHtml(product.name)}</div>
+                <div class="text-muted" style="font-size: var(--text-xs);">Threshold: ${product.lowStockThreshold} units</div>
+              </td>
+              <td><span class="text-mono">${escapeHtml(product.sku)}</span></td>
+              <td><span class="badge badge-neutral">${escapeHtml(product.category)}</span></td>
+              <td class="text-right tabular-nums" style="font-weight: 600;">${formatCurrency(product.price)}</td>
+              <td class="text-right tabular-nums" style="font-weight: 600;">${product.stock}</td>
+              <td>${renderStockBadge(product)}</td>
+              <td class="text-right">
+                <div class="table-actions">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-prod-adjust="${escapeHtml(product.id)}"
+                    title="Adjust stock in Inventory"
+                    aria-label="Adjust stock for ${escapeHtml(product.name)}"
+                  >
+                    ${icon('sliders', 15)}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    data-prod-edit="${escapeHtml(product.id)}"
+                    title="Edit product"
+                    aria-label="Edit ${escapeHtml(product.name)}"
+                  >
+                    ${icon('edit', 15)}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    style="color: var(--color-danger);"
+                    data-prod-delete="${escapeHtml(product.id)}"
+                    title="Delete product"
+                    aria-label="Delete ${escapeHtml(product.name)}"
+                  >
+                    ${icon('trash', 15)}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/**
+ * Rebuild the category filter <select> options without losing selected category if still valid.
+ * @param {HTMLSelectElement | null} selectEl
+ */
+function syncCategoryOptions(selectEl) {
+  if (!selectEl) return;
+  const categories = getCategories();
+  if (viewState.category !== 'all' && !categories.includes(viewState.category)) {
+    viewState.category = 'all';
+  }
+  selectEl.innerHTML = `
+    <option value="all">All Categories</option>
+    ${categories
+      .map((cat) => `<option value="${escapeHtml(cat)}" ${viewState.category === cat ? 'selected' : ''}>${escapeHtml(cat)}</option>`)
+      .join('')}
+  `;
+}
+
+/**
+ * Render the Product Management view.
+ * @param {HTMLElement} container
+ * @param {{ topbarActionsEl: HTMLElement | null, navigateTo: Function, updateSidebarAlerts: Function }} context
+ */
+export function renderProductsView(container, { topbarActionsEl, navigateTo, updateSidebarAlerts }) {
+  const triggerAddProduct = () => {
+    openProductFormModal(null, () => {
+      syncCategoryOptions(categorySelect);
+      renderProductsTable(tableRegion, countEl, clearBtn);
+      updateSidebarAlerts();
+    });
+  };
+
+  if (topbarActionsEl) {
+    topbarActionsEl.innerHTML = `
+      <button type="button" class="btn btn-primary btn-sm" id="prod-topbar-add-btn">
+        ${icon('plus', 15)}
+        <span>Add Product</span>
+      </button>
+    `;
+    topbarActionsEl.querySelector('#prod-topbar-add-btn')?.addEventListener('click', triggerAddProduct);
+  }
+
+  container.innerHTML = `
+    <div class="view-stack">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Product Catalog</h2>
+            <p class="card-subtitle" id="products-count-label">Loading catalog...</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm is-hidden" id="products-clear-filters-btn">
+            Clear filters
+          </button>
+        </div>
+
+        <div class="card-body" style="padding-bottom: var(--space-3);">
+          <div class="toolbar" style="margin-bottom: 0;">
+            <div class="toolbar-group">
+              <div class="search-field">
+                <span class="search-field-icon">${icon('search', 15)}</span>
+                <input
+                  id="products-search-input"
+                  type="search"
+                  class="form-input"
+                  placeholder="Search name, SKU, or category..."
+                  value="${escapeHtml(viewState.search)}"
+                  aria-label="Search products"
+                />
+              </div>
+
+              <select id="products-category-select" class="form-select" style="width: auto; min-width: 165px;" aria-label="Filter by category"></select>
+
+              <select id="products-sort-select" class="form-select" style="width: auto; min-width: 185px;" aria-label="Sort products">
+                <option value="newest" ${viewState.sortBy === 'newest' ? 'selected' : ''}>Sort: Newest Added</option>
+                <option value="name_asc" ${viewState.sortBy === 'name_asc' ? 'selected' : ''}>Name: A → Z</option>
+                <option value="name_desc" ${viewState.sortBy === 'name_desc' ? 'selected' : ''}>Name: Z → A</option>
+                <option value="price_asc" ${viewState.sortBy === 'price_asc' ? 'selected' : ''}>Price: Low → High</option>
+                <option value="price_desc" ${viewState.sortBy === 'price_desc' ? 'selected' : ''}>Price: High → Low</option>
+                <option value="stock_asc" ${viewState.sortBy === 'stock_asc' ? 'selected' : ''}>Stock: Low → High</option>
+                <option value="stock_desc" ${viewState.sortBy === 'stock_desc' ? 'selected' : ''}>Stock: High → Low</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="products-table-region" class="card-body card-body-flush" style="border-top: 1px solid var(--color-border);"></div>
+      </section>
+    </div>
+  `;
+
+  const viewRoot = container.querySelector('.view-stack');
+  const searchInput = viewRoot.querySelector('#products-search-input');
+  const categorySelect = viewRoot.querySelector('#products-category-select');
+  const sortSelect = viewRoot.querySelector('#products-sort-select');
+  const clearBtn = viewRoot.querySelector('#products-clear-filters-btn');
+  const countEl = viewRoot.querySelector('#products-count-label');
+  const tableRegion = viewRoot.querySelector('#products-table-region');
+
+  syncCategoryOptions(categorySelect);
+  renderProductsTable(tableRegion, countEl, clearBtn);
+
+  const resetFilters = () => {
+    viewState.search = '';
+    viewState.category = 'all';
+    if (searchInput) searchInput.value = '';
+    if (categorySelect) categorySelect.value = 'all';
+    renderProductsTable(tableRegion, countEl, clearBtn);
+  };
+
+  const handleSearch = debounce(() => {
+    viewState.search = searchInput?.value ?? '';
+    renderProductsTable(tableRegion, countEl, clearBtn);
+  }, 150);
+
+  searchInput?.addEventListener('input', handleSearch);
+
+  categorySelect?.addEventListener('change', () => {
+    viewState.category = categorySelect.value;
+    renderProductsTable(tableRegion, countEl, clearBtn);
+  });
+
+  sortSelect?.addEventListener('change', () => {
+    viewState.sortBy = sortSelect.value;
+    renderProductsTable(tableRegion, countEl, clearBtn);
+  });
+
+  clearBtn?.addEventListener('click', resetFilters);
+
+  // Scoped event delegation on .view-stack (zero listener leaks)
+  viewRoot.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-prod-add]')) {
+      triggerAddProduct();
+      return;
+    }
+
+    if (event.target.closest('[data-prod-clear-filters]')) {
+      resetFilters();
+      return;
+    }
+
+    const adjustBtn = event.target.closest('[data-prod-adjust]');
+    if (adjustBtn) {
+      navigateTo('inventory', { adjust: adjustBtn.dataset.prodAdjust });
+      return;
+    }
+
+    const editBtn = event.target.closest('[data-prod-edit]');
+    if (editBtn) {
+      const product = getProductById(editBtn.dataset.prodEdit);
+      if (!product) {
+        toastError('Product not found.');
+        return;
+      }
+      openProductFormModal(product, () => {
+        syncCategoryOptions(categorySelect);
+        renderProductsTable(tableRegion, countEl, clearBtn);
+        updateSidebarAlerts();
+      });
+      return;
+    }
+
+    const deleteBtn = event.target.closest('[data-prod-delete]');
+    if (deleteBtn) {
+      const product = getProductById(deleteBtn.dataset.prodDelete);
+      if (!product) {
+        toastError('Product not found.');
+        return;
+      }
+
+      const confirmed = await confirmAction({
+        title: 'Delete Product?',
+        message: `Remove "${product.name}" (${product.sku}) from the active catalog? Historical orders will retain their original snapshotted pricing and item details.`,
+        confirmLabel: 'Delete Product',
+        cancelLabel: 'Cancel',
+        variant: 'danger',
+      });
+
+      if (!confirmed) return;
+
+      try {
+        const result = deleteProduct(product.id);
+        if (!result.ok) {
+          toastError(result.error || 'Could not delete product.');
+          return;
+        }
+        toastSuccess(`Deleted "${product.name}" (${product.sku}).`);
+        syncCategoryOptions(categorySelect);
+        renderProductsTable(tableRegion, countEl, clearBtn);
+        updateSidebarAlerts();
+      } catch (error) {
+        toastError(error.message || 'Failed to delete product.');
+      }
+    }
+  });
+}

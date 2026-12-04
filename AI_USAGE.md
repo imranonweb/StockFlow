@@ -16,7 +16,9 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
    > *"Build an inline SVG icon helper, accessible toast notification system, Promise-based confirmation & modal manager (with Escape/backdrop dismissal and focus restoration), and a hash-based SPA router in `js/app.js` with deep-link query params, live sidebar low-stock badge updates, mobile drawer controls, demo-data reset confirmation, and live Dark Mode toggling."*
 5. **Dashboard & Dynamic Analytics View (Milestone 5)**
    > *"Build `css/views.css` and `js/ui/dashboardView.js` displaying dynamic KPI cards (Total Products, Total Orders, Total Revenue excluding cancelled orders, Stock Alerts), Recent Orders table, Low-Stock & Out-of-Stock alert list with quick restock drill-down, and Top-Selling Products leaderboard with proportional bars and empty states."*
-6. *(Additional prompts will be logged as Milestones 6–10 are implemented.)*
+6. **Product Management CRUD, Search, Filter & Sort View (Milestone 6)**
+   > *"Build `js/ui/productsView.js` supporting Add/Edit/Delete product workflows, live debounced search without losing input focus, dynamic category filter + `<datalist>` custom category entry, price/stock/name sorting, inline field-level error rendering synced with `validators.js`, confirmation modal before delete, and quick links to Inventory stock adjustment."*
+7. *(Additional prompts will be logged as Milestones 7–10 are implemented.)*
 
 ---
 
@@ -42,6 +44,10 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - `js/ui/dashboardView.js` consumes `getDashboardMetrics()` directly with zero duplicated calculation logic, rendering interactive KPI cards, recent orders, low/out-of-stock alerts, and top-selling products with proportional progress bars.
 - `css/views.css` introduces responsive 4→2→1 KPI grids and 2→1 dashboard grids using only CSS custom properties so Light and Dark themes stay consistent.
 
+### Milestone 6 — Partial Table Re-Rendering & Inline Validation Binding
+- `js/ui/productsView.js` re-renders only `#products-table-region` on debounced search input so the `<input type="search">` preserves cursor position and focus on every keystroke.
+- `applyFormErrors(form, result.errors)` maps validator error keys directly to `[name="<field>"]` and `[data-error-for="<field>"]` so service-layer validation errors appear inline with zero duplicated validation logic in the UI.
+
 ---
 
 ## 3. Modifications Made to AI-Generated Code
@@ -57,7 +63,8 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - **Milestone 3**: Executed `node --test tests/storageAndUtils.test.js tests/services.test.js` — **26/26 unit tests passed** across 8 suites (185ms), explicitly proving: automatic stock deduction, atomic rollback on insufficient stock (including duplicate product rows), idempotent single-restoration cancellation, `Completed → Pending` lock, immutable historical order pricing after product price edits, non-negative stock guard, deleted-product cancellation safety, and dynamic dashboard analytics.
 - **Milestone 4**: Verified syntax of `js/ui/icons.js`, `js/ui/toast.js`, `js/ui/modal.js`, and `js/app.js` with `node --check`, and re-ran the full unit test suite (**26/26 passed**).
 - **Milestone 5**: Verified `js/ui/dashboardView.js` and `js/app.js` with `node --check`, reviewed DOM event scoping to ensure zero listener leaks across route switches, and re-ran the unit test suite (**26/26 passed**).
-- *(Browser UI/E2E verification will be recorded in Milestones 6–10.)*
+- **Milestone 6**: Verified `js/ui/productsView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
+- *(Browser UI/E2E verification will be recorded in Milestones 7–10.)*
 
 ---
 
