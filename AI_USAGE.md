@@ -20,7 +20,9 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
    > *"Build `js/ui/productsView.js` supporting Add/Edit/Delete product workflows, live debounced search without losing input focus, dynamic category filter + `<datalist>` custom category entry, price/stock/name sorting, inline field-level error rendering synced with `validators.js`, confirmation modal before delete, and quick links to Inventory stock adjustment."*
 7. **Inventory Management, Thresholds & Adjustment History View (Milestone 7)**
    > *"Build `js/ui/inventoryView.js` with a 4-card stock health summary, filter pill tabs (`All`, `Out of Stock`, `Low Stock`, `In Stock`), debounced search & sort, Increase/Decrease Stock modal with live resulting-stock preview and negative-stock rejection, configurable low-stock threshold modal with live status preview, deep-link support (`?status=...` and `?adjust=<productId>`), and a filterable Stock Adjustment History ledger."*
-8. *(Additional prompts will be logged as Milestones 8–10 are implemented.)*
+8. **Order Management, Multi-Item Creation & Lifecycle UI (Milestone 8)**
+   > *"Build `js/ui/ordersView.js` with status KPI cards, status filter tabs, debounced search & sort, Create Order modal with dynamic multi-item line builder (live subtotals, grand total, and combined-row stock check), Order Details modal showing immutable snapshotted prices, state-machine status actions (`Completed` locked from returning to `Pending`), confirmed idempotent cancellation, and deep-link support (`?action=new` and `?orderId=...`)."*
+9. *(Additional prompts will be logged as Milestones 9–10 are implemented.)*
 
 ---
 
@@ -54,6 +56,10 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - `openAdjustStockModal()` in `js/ui/inventoryView.js` previews `currentStock → nextStock` as the admin types, warns immediately if a decrease would fall below 0, and delegates final enforcement to `inventoryService.adjustStock()`.
 - The Stock Adjustment History table unifies all four movement types (`increase`, `decrease`, `order_deduction`, `order_restoration`) with clickable Order ID links back to `#orders?orderId=...`.
 
+### Milestone 8 — Dynamic Multi-Item Order Builder & State-Machine UI
+- `openCreateOrderModal()` in `js/ui/ordersView.js` dynamically adds/removes line items, aggregates duplicate product rows in real time to warn on stock shortfalls before submission, and delegates final atomic validation and stock deduction to `orderService.createOrder()`.
+- `openOrderDetailsModal()` queries `getAllowedNextStatuses(order.status)` so only legal state transitions are rendered, displays explicit lock banners for terminal `Completed` and `Cancelled` orders, and routes all cancellations through `confirmAction()`.
+
 ---
 
 ## 3. Modifications Made to AI-Generated Code
@@ -71,7 +77,8 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - **Milestone 5**: Verified `js/ui/dashboardView.js` and `js/app.js` with `node --check`, reviewed DOM event scoping to ensure zero listener leaks across route switches, and re-ran the unit test suite (**26/26 passed**).
 - **Milestone 6**: Verified `js/ui/productsView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
 - **Milestone 7**: Verified `js/ui/inventoryView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
-- *(Browser UI/E2E verification will be recorded in Milestones 8–10.)*
+- **Milestone 8**: Verified `js/ui/ordersView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
+- *(Browser UI/E2E verification will be recorded in Milestones 9–10.)*
 
 ---
 

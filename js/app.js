@@ -12,6 +12,7 @@ import { icon } from './ui/icons.js';
 import { renderDashboardView } from './ui/dashboardView.js';
 import { renderProductsView } from './ui/productsView.js';
 import { renderInventoryView } from './ui/inventoryView.js';
+import { renderOrdersView } from './ui/ordersView.js';
 
 /**
  * Placeholder factory for views scheduled in upcoming milestones (M5–M9).
@@ -53,7 +54,7 @@ const ROUTES = {
   orders: {
     title: 'Orders',
     subtitle: 'Create customer orders, track fulfillment, and manage cancellations',
-    render: createPendingView('Orders', 'Milestone 8'),
+    render: renderOrdersView,
   },
   activity: {
     title: 'Activity Log',
