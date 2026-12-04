@@ -835,9 +835,13 @@ export function renderOrdersView(container, { params, topbarActionsEl, updateSid
 
   // Handle deep-link params from Dashboard or Inventory History
   const targetOrderId = params.get('orderId');
+  const actionParam = params.get('action');
+  if (targetOrderId || actionParam) {
+    window.history.replaceState(null, '', '#orders');
+  }
   if (targetOrderId) {
     openOrderDetailsModal(targetOrderId, refreshAll);
-  } else if (params.get('action') === 'new') {
+  } else if (actionParam === 'new') {
     openCreateOrderModal(refreshAll);
   }
 }

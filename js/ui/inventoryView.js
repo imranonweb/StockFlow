@@ -758,6 +758,9 @@ export function renderInventoryView(container, { params, topbarActionsEl, naviga
 
   // Handle deep-link ?adjust=<productId> (e.g., Restock button from Dashboard)
   const adjustProductId = params.get('adjust');
+  if (adjustProductId || paramStatus) {
+    window.history.replaceState(null, '', '#inventory');
+  }
   if (adjustProductId) {
     const target = getProductById(adjustProductId);
     if (target) {
