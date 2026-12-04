@@ -8,32 +8,11 @@ import { getTheme, toggleTheme, THEMES } from './services/themeService.js';
 import { escapeHtml, qs, qsa } from './utils/dom.js';
 import { confirmAction } from './ui/modal.js';
 import { toastSuccess, toastError, toastInfo } from './ui/toast.js';
-import { icon } from './ui/icons.js';
 import { renderDashboardView } from './ui/dashboardView.js';
 import { renderProductsView } from './ui/productsView.js';
 import { renderInventoryView } from './ui/inventoryView.js';
 import { renderOrdersView } from './ui/ordersView.js';
-
-/**
- * Placeholder factory for views scheduled in upcoming milestones (M5–M9).
- */
-function createPendingView(title, milestoneLabel) {
-  return (container) => {
-    container.innerHTML = `
-      <div class="card">
-        <div class="card-body">
-          <div class="empty-state">
-            <div class="empty-state-icon">${icon('package', 22)}</div>
-            <h2 class="empty-state-title">${escapeHtml(title)} View Ready</h2>
-            <p class="empty-state-desc">
-              The pure business-logic service is tested and active. This UI view will be mounted in ${escapeHtml(milestoneLabel)}.
-            </p>
-          </div>
-        </div>
-      </div>
-    `;
-  };
-}
+import { renderActivityView } from './ui/activityView.js';
 
 const ROUTES = {
   dashboard: {
@@ -59,7 +38,7 @@ const ROUTES = {
   activity: {
     title: 'Activity Log',
     subtitle: 'Chronological audit trail of product, inventory, and order events',
-    render: createPendingView('Activity Log', 'Milestone 9'),
+    render: renderActivityView,
   },
 };
 

@@ -22,7 +22,9 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
    > *"Build `js/ui/inventoryView.js` with a 4-card stock health summary, filter pill tabs (`All`, `Out of Stock`, `Low Stock`, `In Stock`), debounced search & sort, Increase/Decrease Stock modal with live resulting-stock preview and negative-stock rejection, configurable low-stock threshold modal with live status preview, deep-link support (`?status=...` and `?adjust=<productId>`), and a filterable Stock Adjustment History ledger."*
 8. **Order Management, Multi-Item Creation & Lifecycle UI (Milestone 8)**
    > *"Build `js/ui/ordersView.js` with status KPI cards, status filter tabs, debounced search & sort, Create Order modal with dynamic multi-item line builder (live subtotals, grand total, and combined-row stock check), Order Details modal showing immutable snapshotted prices, state-machine status actions (`Completed` locked from returning to `Pending`), confirmed idempotent cancellation, and deep-link support (`?action=new` and `?orderId=...`)."*
-9. *(Additional prompts will be logged as Milestones 9–10 are implemented.)*
+9. **Activity Log View & Removal of Placeholder Scaffolding (Milestone 9)**
+   > *"Build `js/ui/activityView.js` displaying the chronological audit feed with category filter tabs (`All`, `Orders`, `Inventory`, `Products`, `System`) and live counts, debounced text search, human-readable action labels, relative + exact timestamps, and clickable Order ID drill-down links. Remove temporary `createPendingView` scaffolding from `js/app.js`."*
+10. *(Milestone 10 QA and documentation prompt will be logged next.)*
 
 ---
 
@@ -60,6 +62,10 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - `openCreateOrderModal()` in `js/ui/ordersView.js` dynamically adds/removes line items, aggregates duplicate product rows in real time to warn on stock shortfalls before submission, and delegates final atomic validation and stock deduction to `orderService.createOrder()`.
 - `openOrderDetailsModal()` queries `getAllowedNextStatuses(order.status)` so only legal state transitions are rendered, displays explicit lock banners for terminal `Completed` and `Cancelled` orders, and routes all cancellations through `confirmAction()`.
 
+### Milestone 9 — Chronological Activity Timeline & Cleanup
+- `js/ui/activityView.js` renders every product, inventory, order, and system event with category-tinted icons/badges, both relative and exact timestamps, live category counts, and clickable order deep links.
+- Removed the temporary `createPendingView()` helper and unused `icon` import from `js/app.js` now that all 5 SPA routes render real production modules.
+
 ---
 
 ## 3. Modifications Made to AI-Generated Code
@@ -78,7 +84,8 @@ This document maintains an honest, milestone-by-milestone record of how AI assis
 - **Milestone 6**: Verified `js/ui/productsView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
 - **Milestone 7**: Verified `js/ui/inventoryView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
 - **Milestone 8**: Verified `js/ui/ordersView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
-- *(Browser UI/E2E verification will be recorded in Milestones 9–10.)*
+- **Milestone 9**: Verified `js/ui/activityView.js` and `js/app.js` with `node --check` and re-ran the unit test suite (**26/26 passed**).
+- *(Live browser E2E, responsive, and LocalStorage persistence QA will be recorded in Milestone 10.)*
 
 ---
 
